@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
    @JavascriptInterface public void run(String a,String list,int dest){
     runOnUiThread(()->{
      if(a.equals("stop")){Fila.cancel=true;return;}
-     if(Fila.busy){Toast.makeText(MainActivity.this,"Aguarde o fim da fila",0).show();return;}
+     if(Fila.busy){Toast.makeText(MainActivity.this,"Aguarde o fim da fila",Toast.LENGTH_SHORT).show();return;}
      if(a.equals("start")&&getSharedPreferences("q",0).contains("items")){
       new AlertDialog.Builder(MainActivity.this).setMessage("Substituir a fila pendente?").setNegativeButton("Voltar",null).setPositiveButton("Substituir",(d,i)->start(a,list,dest)).show();
      }else start(a,list,dest);
@@ -33,13 +33,13 @@ public class MainActivity extends Activity {
    }
   },"Native");
   w.loadUrl("file:///android_asset/index.html");
-  if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+  if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);
  }
  void start(String a,String list,int dest){
   if(Fila.busy)return;
   Fila.busy=true;Fila.cancel=false;Fila.input=list;
   try{startForegroundService(new Intent(this,Fila.class).setAction(a).putExtra("dest",dest));}
-  catch(RuntimeException e){Fila.busy=false;Toast.makeText(this,"Não foi possível iniciar",1).show();}
+  catch(RuntimeException e){Fila.busy=false;Toast.makeText(this,"Não foi possível iniciar",Toast.LENGTH_LONG).show();}
  }
 }

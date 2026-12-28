@@ -26,7 +26,7 @@ public class Fila extends Service {
  }
  public int onStartCommand(Intent i,int flags,int id){
   nm=getSystemService(NotificationManager.class);
-  nm.createNotificationChannel(new NotificationChannel("fila","Downloads",2));
+  nm.createNotificationChannel(new NotificationChannel("fila","Downloads",NotificationManager.IMPORTANCE_LOW));
   startForeground(10,note("Preparando"));
   prefs=getSharedPreferences("q",0);
   new Thread(()->{
