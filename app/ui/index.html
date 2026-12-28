@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0a24">
+<meta name="description" content="NASUNA: baixe vídeos, áudios MP3 e playlists de fontes compatíveis.">
+<title>NASUNA</title>
+<style>
+:root{--rosa:#ff5fc8;--ciano:#85f6ff;--violeta:#c9b8ff}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{background:#0b0636}
+html,body{min-height:100%}
+body{color:#fff;font:15px/1.45 system-ui,Roboto,sans-serif;overflow-x:hidden}
+#fundo,#pixels,#sombra{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#fundo{z-index:-3;overflow:hidden;background:
+  radial-gradient(ellipse at 82% 22%,rgba(139,51,184,.37),transparent 35%),
+  radial-gradient(ellipse at 13% 71%,rgba(43,120,173,.22),transparent 38%),
+  radial-gradient(ellipse at 54% 89%,rgba(211,57,150,.16),transparent 40%),
+  linear-gradient(145deg,#100a3e 0%,#0a092d 50%,#10112d 100%)}
+#fundo::before{content:"";position:absolute;inset:0;opacity:.48;background:
+  radial-gradient(circle at 72% 18%,rgba(255,255,255,.20) 0 1px,transparent 2px),
+  radial-gradient(circle at 20% 36%,rgba(145,240,255,.24) 0 1px,transparent 2px),
+  radial-gradient(circle at 88% 70%,rgba(255,95,200,.24) 0 1px,transparent 2px),
+  linear-gradient(180deg,rgba(6,3,36,.05),rgba(6,3,36,.3));background-size:43px 47px,59px 61px,71px 67px,100% 100%}
+#pixels{z-index:-2}
+#sombra{z-index:-1;background:linear-gradient(180deg,rgba(6,3,36,.78) 0,rgba(6,3,36,0) 20%,rgba(6,3,36,0) 62%,rgba(6,3,36,.7) 100%)}
+main{width:100%;max-width:460px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;padding:18px 14px 14px}
+header{display:flex;align-items:center;justify-content:center;animation:aparecer .7s ease-out both}
+header #marca{width:58px;height:58px;flex:none;border-radius:50%;border:2px solid #ff5fc8;box-shadow:0 0 16px rgba(255,95,200,.75);margin-right:12px}
+h1{font:700 30px/1 Georgia,"Noto Serif",serif;letter-spacing:.18em;text-shadow:0 0 14px rgba(255,95,200,.9)}
+header p{font-size:12px;color:#e3d8ff;margin-top:5px;text-shadow:0 1px 4px #000}
+.cartao{margin-top:auto;background:rgba(14,8,58,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  border:1px solid rgba(255,120,215,.4);border-radius:22px;padding:15px;animation:subir .65s .08s cubic-bezier(.2,.8,.2,1) both}
+.campo{display:flex;align-items:center;background:rgba(7,3,36,.8);border:1px solid #5a47b8;border-radius:14px;padding:3px 3px 3px 14px}
+.campo:focus-within{border-color:#ff5fc8}
+input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font-size:16px;height:42px}
+input::placeholder{color:#a99de0}
+button{font:600 15px system-ui,Roboto,sans-serif;border:0;border-radius:12px;min-height:42px;padding:0 16px;color:#fff;background:#3a2593;cursor:pointer}
+button{transition:transform .18s ease,box-shadow .2s ease,background-color .2s ease,opacity .2s ease}
+button:active:not(:disabled){transform:scale(.975)}
+button:disabled{opacity:.5}
+button:focus-visible{outline:2px solid #6ff0ff;outline-offset:2px}
+.formatos{display:flex;margin:8px 0;background:rgba(7,3,36,.8);border-radius:14px;padding:3px}
+.formatos button{flex:1;background:transparent;color:#cfc3ff;min-height:38px}
+.formatos button[aria-pressed="true"]{background:#c9b8ff;color:#170b52}
+.grande{position:relative;isolation:isolate;overflow:hidden;width:100%;min-height:52px;font-size:17px;background:linear-gradient(95deg,#ef48b2,#9157ef);text-shadow:0 1px 3px rgba(0,0,0,.45);box-shadow:0 6px 25px rgba(182,67,236,.25)}
+.grande:not(:disabled)::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 18%,rgba(255,255,255,.22) 45%,transparent 70%);transform:translateX(-145%);z-index:-1}
+.grande:not(:disabled):active::before{animation:brilho .65s ease-out}
+@keyframes brilho{to{transform:translateX(145%)}}
+@keyframes aparecer{from{opacity:0;transform:translateY(-9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes subir{from{opacity:0;transform:translateY(17px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulso{0%,100%{box-shadow:0 0 16px rgba(255,95,200,.5)}50%{box-shadow:0 0 24px rgba(255,95,200,.85)}}
+header #marca{animation:pulso 4s ease-in-out infinite}
+.lote{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:11px 2px;color:#f1e9ff;cursor:pointer;user-select:none}
+.lote strong{display:block;font-size:14px;font-weight:650}
+.lote small{display:block;color:#c2b5e9;font-size:11px;margin-top:2px}
+.lote input{position:absolute;width:1px;height:1px;opacity:0}
+.interruptor{flex:none;position:relative;width:45px;height:26px;border-radius:30px;background:#55457e;border:1px solid #8172ac;transition:background .2s}
+.interruptor::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#f3edff;transition:transform .22s cubic-bezier(.2,.9,.3,1.2)}
+.lote input:checked+.interruptor{background:#b450e2;border-color:#e9a1ff}
+.lote input:checked+.interruptor::after{transform:translateX(19px)}
+.lote input:focus-visible+.interruptor{outline:2px solid #84f6ff;outline-offset:3px}
+.lote:has(input:disabled){opacity:.5;cursor:default}
+.plataformas{font-size:11px;color:#bfb1ea;margin:10px 2px 1px;text-align:center;line-height:1.5}
+.aviso{margin:9px 0 0;padding:10px;border:1px solid rgba(153,214,255,.38);border-radius:11px;background:rgba(9,16,49,.78);font-size:12px;color:#e5faff}
+#status.ok{color:#a7ffe0}
+#status.spotify{color:#c1edff}
+
+.secundario{width:100%;margin-top:8px}
+#andamento{height:8px;border-radius:8px;background:#070324;overflow:hidden;margin-top:10px}
+#barra{height:100%;width:0;background:linear-gradient(90deg,#ff4fc0,#6ff0ff);border-radius:8px;transition:width .3s}
+#andamento.espera #barra{width:35%;animation:vai 1.3s ease-in-out infinite alternate}
+@keyframes vai{from{margin-left:0}to{margin-left:65%}}
+#status,#arquivo{text-align:center;overflow-wrap:anywhere}
+#status:not(:empty){margin-top:8px}
+#status.erro{color:#ffa3c4}
+#arquivo{color:#8ff4ff;font-size:13px}
+#log{font:11px/1.4 monospace;color:#d8ceff;white-space:pre-wrap;overflow-wrap:anywhere;max-height:22vh;overflow:auto;margin-top:8px;user-select:text}
+[hidden]{display:none!important}
+/* Deitado: imagem inteira à esquerda, com a própria imagem borrada atrás. */
+@media (orientation:landscape){
+  main{max-width:none;margin:0;width:50%;margin-left:50%;justify-content:center;padding:10px 18px}
+  .cartao{margin-top:12px;max-width:460px;width:100%;align-self:center}
+  header #marca{width:46px;height:46px}
+}
+@media (min-width:700px) and (orientation:portrait){main{max-width:560px}h1{font-size:40px}header #marca{width:76px;height:76px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#pixels{display:none}}
+</style>
+</head>
+<body>
+<div id="fundo" aria-hidden="true"></div>
+<canvas id="pixels" aria-hidden="true"></canvas>
+<div id="sombra" aria-hidden="true"></div>
+<main>
+  <header>
+    <svg id="marca" viewBox="0 0 64 64" role="img" aria-label="Marca NASUNA" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="32" cy="32" r="30" fill="#180d45"/>
+      <path d="M15 36v-8m8 15V21m8 23V17m8 27V24m8 12v-7" fill="none" stroke="#f7eaff" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="32" cy="32" r="29" fill="none" stroke="#85f6ff" stroke-opacity=".48"/>
+    </svg>
+    <div><h1>NASUNA</h1><p>para as suas noites em claro</p></div>
+  </header>
+  <section class="cartao">
+    <div class="campo">
+      <input id="link" type="url" inputmode="url" placeholder="Cole o link ou playlist" aria-label="Link do vídeo, música ou playlist" autocomplete="off">
+      <button id="colar" type="button">Colar</button>
+    </div>
+    <div class="formatos" role="group" aria-label="Formato">
+      <button type="button" data-f="video" aria-pressed="true">Vídeo (MP4)</button>
+      <button type="button" data-f="mp3" aria-pressed="false">Áudio (MP3)</button>
+    </div>
+    <label class="lote" for="playlist">
+      <span><strong>Baixar playlist inteira</strong><small>Organizar músicas numa pasta própria</small></span>
+      <input id="playlist" type="checkbox" aria-label="Baixar todos os itens da playlist">
+      <span class="interruptor" aria-hidden="true"></span>
+    </label>
+    <button id="baixar" class="grande" type="button">Baixar vídeo</button>
+    <p id="avisoSpotify" class="aviso" hidden>O Spotify não permite exportar músicas em MP3 por aplicativos de terceiros. Use o download offline no app oficial.</p>
+    <p class="plataformas">YouTube · SoundCloud · Bandcamp · Vimeo · TikTok e outras fontes compatíveis*</p>
+    <div id="andamento" hidden><div id="barra"></div></div>
+    <p id="status" role="status"></p>
+    <p id="arquivo"></p>
+    <button id="cancelar" class="secundario" type="button" hidden>Cancelar</button>
+    <button id="abrir" class="secundario" type="button" hidden>Abrir último arquivo</button>
+    <pre id="log" hidden></pre>
+  </section>
+</main>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+
+// Pixels caindo: quadradinhos presos a uma grade, com um rastro curto.
+var tela=$("pixels"), c=tela.getContext("2d"), pontos=[], L=0, A=0, antes=0, quadro=0;
+var cores=["#ffffff","#ff6fd0","#6ff0ff","#c9b8ff"];
+function novo(y){
+  var t=2+Math.floor(Math.random()*3);
+  return {x:Math.random()*L,y:y,t:t,v:14+t*9+Math.random()*16,cor:cores[Math.floor(Math.random()*cores.length)],a:.35+Math.random()*.55};
+}
+function medir(){
+  var r=Math.min(window.devicePixelRatio||1,2);
+  L=window.innerWidth;A=window.innerHeight;
+  tela.width=L*r;tela.height=A*r;c.setTransform(r,0,0,r,0,0);
+  var n=Math.min(130,Math.round(L*A/4500));
+  pontos=[];for(var i=0;i<n;i++)pontos.push(novo(Math.random()*A));
+}
+function cair(agora){
+  quadro=requestAnimationFrame(cair);
+  if(agora-antes<33)return; // cerca de 30 quadros por segundo, para poupar bateria
+  var dt=Math.min(.1,(agora-antes)/1000);antes=agora;
+  c.clearRect(0,0,L,A);
+  for(var i=0;i<pontos.length;i++){
+    var p=pontos[i];
+    p.y+=p.v*dt;
+    if(p.y>A+12){p=pontos[i]=novo(-8)}
+    var x=Math.round(p.x),y=Math.round(p.y/2)*2;
+    c.fillStyle=p.cor;
+    c.globalAlpha=p.a;c.fillRect(x,y,p.t,p.t);
+    c.globalAlpha=p.a*.35;c.fillRect(x,y-p.t-2,p.t,p.t);
+  }
+  c.globalAlpha=1;
+}
+function ligar(){if(!quadro){antes=performance.now();quadro=requestAnimationFrame(cair)}}
+function desligar(){cancelAnimationFrame(quadro);quadro=0}
+window.addEventListener("resize",medir);
+document.addEventListener("visibilitychange",function(){document.hidden?desligar():ligar()});
+medir();ligar();
+
+var android=window.Android, formato="video", playlistManual=false;
+function ehSpotify(u){return /^https?:\/\/(?:[a-z0-9-]+\.)?spotify\.com\//i.test(u)||/^https?:\/\/spotify\.link\//i.test(u)}
+function ehPlaylist(u){return /(?:[?&]list=[^&]+|\/playlist(?:\/|\?)|\/sets\/|\/album\/)/i.test(u)}
+function atualizarLink(){
+  var u=$('link').value.trim(), spotify=ehSpotify(u);
+  $('avisoSpotify').hidden=!spotify;
+  if(!playlistManual) $('playlist').checked=ehPlaylist(u);
+  $('baixar').textContent=spotify?'Abrir no Spotify':(formato==='mp3'?'Baixar MP3':'Baixar vídeo');
+}
+$('link').addEventListener('input',atualizarLink);
+$('playlist').addEventListener('change',function(){playlistManual=true});
+function escolher(f){
+  formato=f;
+  [].forEach.call(document.querySelectorAll("[data-f]"),function(b){b.setAttribute("aria-pressed",String(b.getAttribute("data-f")===f))});
+  atualizarLink();
+}
+[].forEach.call(document.querySelectorAll("[data-f]"),function(b){b.onclick=function(){escolher(b.getAttribute("data-f"))}});
+$("colar").onclick=function(){var t=android.colar();if(t){$("link").value=t;playlistManual=false;atualizarLink()}};
+$("baixar").onclick=function(){
+  $("link").blur();
+  if(ehSpotify($("link").value.trim())) android.spotify($("link").value);
+  else android.baixar($("link").value,formato,$("playlist").checked);
+};
+$("link").addEventListener("keydown",function(e){if(e.key==="Enter"){$("baixar").click();e.preventDefault()}});
+$("cancelar").onclick=function(){android.cancelar()};
+$("abrir").onclick=function(){android.abrir()};
+
+window.app={
+  link:function(u){$("link").value=u;playlistManual=false;atualizarLink()},
+  estado:function(e){
+    var ocupado=e.fase==="ocupado";
+    ["link","colar","baixar","playlist"].forEach(function(id){$(id).disabled=ocupado});
+    [].forEach.call(document.querySelectorAll("[data-f]"),function(b){b.disabled=ocupado});
+    $("andamento").hidden=!ocupado;
+    $("andamento").className=e.pct<0?"espera":"";
+    $("barra").style.width=e.pct<0?"":e.pct+"%";
+    $("cancelar").hidden=!ocupado;
+    $("abrir").hidden=!(e.fase==="ok"&&e.abrir);
+    $("status").textContent=e.texto||"";
+    $("status").className=e.fase==="erro"?"erro":(e.fase==="ok"?"ok":(e.fase==="spotify"?"spotify":""));
+    $("arquivo").textContent=e.arquivo||"";
+    $("log").textContent=e.log||"";
+    $("log").hidden=!e.log;
+  }
+};
+if(android) android.pronto();
+})();
+</script>
+</body>
+</html>

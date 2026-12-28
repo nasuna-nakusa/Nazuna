@@ -1,0 +1,32 @@
+# Compilação e componentes locais
+/build/
+*.apk
+*.aab
+*.dex
+*.class
+*.jks
+*.keystore
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDEs e ambientes
+.gradle/
+.idea/
+*.iml
+local.properties
+.DS_Store
+Thumbs.db
+
+# Cache e temporários
+*.log
+*.tmp
+*.part
+*.temp

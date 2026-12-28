@@ -1,0 +1,69 @@
+NASUNA 3.1 — código-fonte aprimorado (Android 7+, ARM64)
+Licença do código-fonte: GPL-3.0 (ver LICENSE).
+
+O que mudou
+------------
+- Playlist completa em fontes suportadas pelo yt-dlp; chave na interface e
+  ativação automática para links conhecidos de playlists.
+- MP3 com título do vídeo/faixa, incorporação de metadados quando disponibilizados
+  pela origem e FFmpeg, e indexação de músicas de playlists por ordem.
+- Subpastas no armazenamento: Downloads/Nasuna/<nome da playlist>/.
+- Tratamento de erro por faixa: continua após itens indisponíveis, salva os demais,
+  mostra quantidade e avisos, ignora arquivos intermediários do yt-dlp.
+- Suporte oferecido às demais plataformas do yt-dlp: YouTube, SoundCloud,
+  Bandcamp, Vimeo, TikTok e outras, conforme disponibilidade do extrator,
+  permissão do titular, país e as regras da plataforma.
+- Links do Spotify são identificados e abertos no aplicativo oficial; NÃO há
+  download de áudio MP3 do Spotify. A API do Spotify não fornece as faixas
+  completas para exportação por aplicativos de terceiros. A opção de baixar
+  playlists inteiras funciona para fontes compatíveis com yt-dlp, não Spotify.
+- Animações discretas, controle de movimento reduzido, feedback de progresso,
+  maior legibilidade e identificação de links aprimorada.
+- Segurança: acesso da interface HTML à rede bloqueado, proteção contra
+  JavaScript remoto e verificação de caminhos antes de salvar arquivos.
+
+O que foi testado
+----------------
+./testar.sh: 16 testes de links/porcentagem + validação de sintaxe JavaScript.
+O Java Android foi verificado sintaticamente com stubs locais para as APIs,
+mas NÃO foi compilado com o SDK real nem executado em um celular.
+
+Por que ainda não existe APK neste pacote
+-----------------------------------------
+O ZIP de código-fonte fornecido não possuía os componentes originais:
+  build/assets/python.zip
+  build/assets/ffmpeg.zip
+  build/assets/yt-dlp.pyz
+  build/lib/arm64-v8a/libpython.so
+  build/lib/arm64-v8a/libffmpeg.so
+  build/lib/arm64-v8a/libffprobe.so
+  build/lib/arm64-v8a/libqjs.so
+Também são necessárias ferramentas Android SDK (aapt, apksigner, zipalign,
+dalvik-exchange e android.jar). Não há binários confiáveis para reconstruir
+um aplicativo instalável apenas com este pacote.
+
+Se você possui um APK antigo do NASUNA que inclua esses mesmos componentes,
+coloque-o na pasta do projeto e rode:
+
+  python3 recuperar_runtime.py NASUNA-original.apk
+  ./testar.sh
+  ./build.sh
+
+O resultado, em uma máquina Linux configurada, será build/NASUNA-debug.apk.
+A assinatura de teste pode ser diferente da assinatura do APK já instalado;
+se necessário, será preciso desinstalar a versão antiga antes de instalar a
+nova. NÃO distribua a chave de teste como assinatura de produção.
+
+O aplicativo atualmente precisa ficar aberto durante downloads; ainda não
+foi implementado um serviço persistente de download em segundo plano.
+Playlists grandes podem exigir espaço livre temporário considerável.
+
+Terceiros
+---------
+- Python 3.11.10 e FFmpeg 6.1.1 para Android no projeto original:
+  github.com/JunkFood02/youtubedl-android (commit d7c6ea1, GPL-3.0)
+- yt-dlp 2026.12.12, yt-dlp-ejs 0.9.0, certifi: pypi.org
+- QuickJS-ng 0.18.0: pacote quickjs-ng 0.18.0.2 do PyPI, compilado para Android.
+- As imagens de terceiros que existiam em app/ui e app/res na cópia original
+  foram removidas antes da publicação. A interface e o ícone atuais usam CSS e
+  vetores originais incluídos no repositório.
