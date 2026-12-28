@@ -67,7 +67,7 @@ button:focus-visible{outline:2px solid #6ff0ff;outline-offset:2px}
   </header>
   <section class="cartao">
 <style>textarea,select{width:100%;padding:12px;border:1px solid #8066cf;border-radius:12px;background:#130e39;color:white;font:16px system-ui;margin:6px 0}button{margin:4px 0}#status{white-space:pre-line;max-height:24vh;overflow:auto}.cartao{background:#110b38dc}header{margin-bottom:40px}</style>
-<label for="urls">Arquivos autorizados · um link HTTPS por linha</label>
+<label for="urls">Arquivos de áudio · um link HTTPS por linha</label>
 <textarea id="urls" rows="3" placeholder="https://…/faixa.mp3" spellcheck="false"></textarea>
 <select id="dest"><option>Music / NASUNA</option><option>Pasta do app</option></select>
 <button class="grande" onclick="send('start')">Baixar lista</button>
@@ -79,7 +79,7 @@ button:focus-visible{outline:2px solid #6ff0ff;outline-offset:2px}
 function parse(s){
  return s.trim().split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith('#')).map(x=>{
  let u=new URL(x)
- if(u.protocol!='https:'||u.username||u.password||!/[.]((mp3)|(m4a)|(ogg)|(opus)|(flac)|(wav))$/i.test(u.pathname))throw Error('Use links diretos de áudio. Links de streaming não são arquivos.')
+ if(u.protocol!='https:'||u.username||u.password||!/[.]((mp3)|(m4a)|(ogg)|(opus)|(flac)|(wav))$/i.test(u.pathname))throw Error('Links de Spotify, YouTube Music e SoundCloud ainda não estão disponíveis nesta compilação. Use links diretos de áudio.')
  return u.href
  })
 }
