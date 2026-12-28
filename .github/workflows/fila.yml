@@ -1,5 +1,6 @@
 name: NASUNA Fila
 on:
+  workflow_dispatch:
   push:
     branches: [nasuna-fila-34]
 permissions:
@@ -17,9 +18,10 @@ jobs:
         with:
           gradle-version: '8.10.2'
       - run: test -d native/src/main/res || cp -r app/res native/src/main/res
-      - run: gradle -p native assembleDebug lintDebug
+      - run: gradle -p native assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: nasuna-fila
           path: native/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - run: gradle -p native lintDebug
