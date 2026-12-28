@@ -3,92 +3,933 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0636">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>NASUNA</title>
 <style>
+:root{--rosa:#ff5fc8;--ciano:#85f6ff;--violeta:#c9b8ff;--bg:#0b0636;--fundo-cartao:rgba(14,8,58,.64);--borda:rgba(255,120,215,.4)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html{background:#0b0636}
+html{background:var(--bg)}
 html,body{min-height:100%}
 body{color:#fff;font:15px/1.45 system-ui,Roboto,sans-serif;overflow-x:hidden}
 #fundo,#pixels,#sombra{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none}
-#fundo{z-index:-3;overflow:hidden}
-#fundo img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%}
-#fundo .borrado{display:none}
+#fundo{z-index:-3;overflow:hidden;background:
+  radial-gradient(ellipse at 82% 22%,rgba(139,51,184,.37),transparent 35%),
+  radial-gradient(ellipse at 13% 71%,rgba(43,120,173,.22),transparent 38%),
+  radial-gradient(ellipse at 54% 89%,rgba(211,57,150,.16),transparent 40%),
+  linear-gradient(145deg,#100a3e 0%,#0a092d 50%,#10112d 100%)}
+#fundo::before{content:"";position:absolute;inset:0;opacity:.48;background:
+  radial-gradient(circle at 72% 18%,rgba(255,255,255,.20) 0 1px,transparent 2px),
+  radial-gradient(circle at 20% 36%,rgba(145,240,255,.24) 0 1px,transparent 2px),
+  radial-gradient(circle at 88% 70%,rgba(255,95,200,.24) 0 1px,transparent 2px),
+  linear-gradient(180deg,rgba(6,3,36,.05),rgba(6,3,36,.3));background-size:43px 47px,59px 61px,71px 67px,100% 100%}
 #pixels{z-index:-2}
-#sombra{z-index:-1;background:linear-gradient(180deg,rgba(6,3,36,.78) 0,rgba(6,3,36,0) 20%,rgba(6,3,36,0) 62%,rgba(6,3,36,.7) 100%)}
-main{width:100%;max-width:460px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;padding:18px 14px 14px}
-header{display:flex;align-items:center;justify-content:center}
-header img{width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid #ff5fc8;box-shadow:0 0 16px rgba(255,95,200,.75);margin-right:12px}
-h1{font:700 30px/1 Georgia,"Noto Serif",serif;letter-spacing:.18em;text-shadow:0 0 14px rgba(255,95,200,.9)}
+#sombra{z-index:-1;background:linear-gradient(180deg,rgba(6,3,36,.78) 0,rgba(6,3,36,0) 20%,rgba(6,3,36,0) 62%,rgba(6,3,36,.72) 100%)}
+main{width:100%;max-width:470px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;padding:16px 14px 12px}
+header{display:flex;align-items:center;justify-content:center;animation:aparecer .7s ease-out both;padding-top:2px}
+header #marca{width:54px;height:54px;flex:none;border-radius:50%;border:2px solid var(--rosa);box-shadow:0 0 16px rgba(255,95,200,.75);margin-right:12px;animation:pulso 4s ease-in-out infinite;background:#180d45}
+h1{font:700 29px/1 Georgia,"Noto Serif",serif;letter-spacing:.18em;text-shadow:0 0 14px rgba(255,95,200,.9)}
 header p{font-size:12px;color:#e3d8ff;margin-top:5px;text-shadow:0 1px 4px #000}
-.cartao{margin-top:auto;background:rgba(14,8,58,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
-  border:1px solid rgba(255,120,215,.4);border-radius:22px;padding:12px}
+.abas{display:flex;gap:4px;margin:14px 0 4px;padding:4px;border-radius:16px;background:rgba(7,3,36,.72);border:1px solid rgba(120,100,210,.45);animation:aparecer .6s .04s ease-out both}
+.abas button{flex:1;position:relative;min-height:40px;padding:0 6px;border-radius:12px;background:transparent;color:#cfc3ff;font-size:12.5px;font-weight:650;display:flex;align-items:center;justify-content:center;gap:3px}
+.abas button[aria-selected="true"]{background:linear-gradient(120deg,rgba(255,95,200,.28),rgba(133,246,255,.18));color:#fff;box-shadow:inset 0 0 0 1px rgba(255,150,224,.45)}
+.contador{min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--rosa);color:#170b38;font-size:10px;line-height:17px;font-weight:800;display:none}
+.contador.visivel{display:inline-block}
+#conteudo{flex:1;display:flex;flex-direction:column;min-height:0}
+[role="tabpanel"]{flex:1;display:flex;flex-direction:column;min-height:0}
+#tab-inicio{justify-content:center}
+.cartao{background:var(--fundo-cartao);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--borda);border-radius:22px;padding:15px;animation:subir .65s .08s cubic-bezier(.2,.8,.2,1) both}
+#tab-fila .cartao,#tab-biblioteca .cartao,#tab-ajustes .cartao{margin-top:12px}
 .campo{display:flex;align-items:center;background:rgba(7,3,36,.8);border:1px solid #5a47b8;border-radius:14px;padding:3px 3px 3px 14px}
-.campo:focus-within{border-color:#ff5fc8}
-input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font-size:16px;height:42px}
+.campo:focus-within{border-color:var(--rosa)}
+input[type="url"],input[type="text"],textarea{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:16px/1.35 system-ui,Roboto,sans-serif;min-height:42px;max-height:120px;padding:10px 0;resize:none;overflow-y:auto;display:block}
 input::placeholder{color:#a99de0}
-button{font:600 15px system-ui,Roboto,sans-serif;border:0;border-radius:12px;min-height:42px;padding:0 16px;color:#fff;background:#3a2593;cursor:pointer}
-button:disabled{opacity:.5}
-button:focus-visible{outline:2px solid #6ff0ff;outline-offset:2px}
-.formatos{display:flex;margin:8px 0;background:rgba(7,3,36,.8);border-radius:14px;padding:3px}
-.formatos button{flex:1;background:transparent;color:#cfc3ff;min-height:38px}
+button{font:600 15px system-ui,Roboto,sans-serif;border:0;border-radius:12px;min-height:42px;padding:0 16px;color:#fff;background:#3a2593;cursor:pointer;transition:transform .18s ease,box-shadow .2s ease,background-color .2s ease,opacity .2s ease}
+button:active:not(:disabled){transform:scale(.975)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,.lote:focus-within .interruptor,label.radio:focus-within{outline:2px solid #6ff0ff;outline-offset:2px}
+.grande{position:relative;isolation:isolate;overflow:hidden;width:100%;min-height:52px;font-size:17px;background:linear-gradient(95deg,#ef48b2,#9157ef);text-shadow:0 1px 3px rgba(0,0,0,.45);box-shadow:0 6px 25px rgba(182,67,236,.25)}
+.grande:not(:disabled)::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 18%,rgba(255,255,255,.22) 45%,transparent 70%);transform:translateX(-145%);z-index:-1}
+.grande:not(:disabled):active::before{animation:brilho .65s ease-out}
+.secundario{width:100%;margin-top:8px;background:#281b68;border:1px solid rgba(150,130,240,.35)}
+.secundario.perigo{background:rgba(82,22,66,.72);border-color:rgba(255,120,190,.35)}
+.etiqueta{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:4px 10px;margin-top:9px;border-radius:999px;font-size:11.5px;font-weight:650;background:rgba(7,3,36,.75);border:1px solid rgba(133,246,255,.36);color:#c8f8ff}
+.etiqueta:empty{display:none}
+.etiqueta.rosa{border-color:rgba(255,120,215,.55);color:#ffd4f2}
+.etiqueta.alerta{border-color:rgba(255,190,110,.55);color:#ffe1ad}
+.etiqueta.erro{border-color:rgba(255,120,160,.55);color:#ffc1d4}
+.formatos{display:flex;margin:8px 0;background:rgba(7,3,36,.8);border-radius:14px;padding:3px;gap:2px}
+.formatos button{flex:1;background:transparent;color:#cfc3ff;min-height:38px;padding:0 8px;font-size:13px}
 .formatos button[aria-pressed="true"]{background:#c9b8ff;color:#170b52}
-.grande{width:100%;min-height:50px;font-size:17px;background:linear-gradient(90deg,#ff4fc0,#a35bff);text-shadow:0 1px 3px rgba(0,0,0,.45)}
-.secundario{width:100%;margin-top:8px}
-#andamento{height:8px;border-radius:8px;background:#070324;overflow:hidden;margin-top:10px}
+.dica{font-size:12px;color:#c9bde9;margin:9px 2px 11px;line-height:1.45}
+.plataformas{font-size:11px;color:#bfb1ea;margin:11px 4px 4px;text-align:center;line-height:1.5}
+.aviso{margin:9px 0 0;padding:10px;border:1px solid rgba(153,214,255,.38);border-radius:11px;background:rgba(9,16,49,.78);font-size:12px;color:#e5faff}
+.aviso.rosa{border-color:rgba(255,120,215,.42);background:rgba(40,10,56,.6);color:#ffe0f6}
+.aviso.erro{border-color:rgba(255,120,160,.5);background:rgba(55,10,45,.65);color:#ffd0de}
+.aviso.alerta{border-color:rgba(255,190,110,.5);background:rgba(52,32,8,.55);color:#ffe4b8}
+#statusInicio{text-align:center;overflow-wrap:anywhere;font-size:13px}
+#statusInicio:not(:empty){margin-top:10px}
+#statusInicio.erro{color:#ffa3c4}
+#statusInicio.ok{color:#a7ffe0}
+.analisando{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;color:#d9d0ff;font-size:13px}
+.analisando[hidden]{display:none!important}
+.roda{width:18px;height:18px;border-radius:50%;border:2px solid rgba(133,246,255,.25);border-top-color:#85f6ff;animation:girar .8s linear infinite;flex:none}
+@keyframes girar{to{transform:rotate(360deg)}}
+#previa{margin-top:12px;border-top:1px solid rgba(160,140,240,.25);padding-top:12px}
+#previa[hidden]{display:none!important}
+.previa-topo{display:flex;gap:11px;align-items:flex-start}
+.capa{position:relative;width:68px;height:68px;flex:none;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,rgba(255,95,200,.35),rgba(133,246,255,.22));border:1px solid rgba(255,140,220,.35);display:flex;align-items:center;justify-content:center}
+.capa img{width:100%;height:100%;object-fit:cover;display:block}
+.capa-fallback{font-size:27px;color:#ffe3fa;text-shadow:0 0 12px rgba(255,95,200,.7)}
+.capa img[hidden],.capa-fallback[hidden]{display:none!important}
+.previa-info{min-width:0;flex:1}
+.previa-info h2{font-size:16px;line-height:1.25;overflow-wrap:anywhere;font-weight:700}
+.previa-info p{font-size:12px;color:#cbbff0;margin-top:3px;overflow-wrap:anywhere}
+.selo{display:inline-block;margin-top:5px;padding:2px 8px;border-radius:999px;background:rgba(133,246,255,.13);border:1px solid rgba(133,246,255,.35);color:#c5f7ff;font-size:10.5px;font-weight:650}
+.mensagem-previa{font-size:12px;color:#e1d9ff;margin-top:9px;line-height:1.45;overflow-wrap:anywhere}
+.lista-faixas{display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:43vh;overflow:auto;padding-right:2px}
+.faixa{border:1px solid rgba(130,110,220,.3);border-radius:13px;background:rgba(7,3,36,.58);padding:9px 10px}
+.faixa-topo{display:flex;align-items:flex-start;gap:9px}
+.faixa-check{position:relative;flex:none;width:23px;height:23px;margin-top:1px}
+.faixa-check input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.faixa-check span{display:flex;width:23px;height:23px;border-radius:7px;border:1.5px solid #8272c8;background:rgba(9,5,42,.9);align-items:center;justify-content:center;color:transparent;font-size:14px;font-weight:800}
+.faixa-check input:checked+span{background:linear-gradient(135deg,#ff5fc8,#a862ff);border-color:#ffc1ee;color:#fff}
+.faixa-check input:disabled+span{opacity:.35}
+.faixa-check input:focus-visible+span{outline:2px solid #6ff0ff;outline-offset:2px}
+.faixa-texto{min-width:0;flex:1}
+.faixa-texto strong{display:block;font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.faixa-texto small{display:block;color:#c4b8e8;font-size:11px;margin-top:2px;overflow-wrap:anywhere}
+.chip{display:inline-block;flex:none;font-size:10px;font-weight:700;padding:3px 7px;border-radius:999px;background:rgba(160,140,240,.18);color:#ddd2ff;white-space:nowrap;margin-left:4px}
+.chip.pronto{background:rgba(74,222,170,.16);color:#a7ffe0;border:1px solid rgba(74,222,170,.3)}
+.chip.revisar{background:rgba(255,190,110,.15);color:#ffe1ad;border:1px solid rgba(255,190,110,.35)}
+.chip.erro{background:rgba(255,120,160,.14);color:#ffc1d4;border:1px solid rgba(255,120,160,.35)}
+.candidatos{margin-top:8px;padding-top:7px;border-top:1px dashed rgba(150,130,230,.3)}
+.candidatos summary{font-size:11.5px;color:#bfeaff;cursor:pointer;padding:3px 0;font-weight:650}
+.candidatos .aviso-mini{font-size:11px;color:#e6ccff;margin:3px 0 6px;line-height:1.4}
+label.radio{display:flex;align-items:flex-start;gap:8px;padding:6px 7px;border-radius:9px;cursor:pointer;margin-top:3px;border:1px solid transparent}
+label.radio:hover{background:rgba(120,100,220,.12)}
+label.radio input{margin-top:3px;accent-color:#ff5fc8;flex:none;width:15px;height:15px}
+label.radio .radio-texto{min-width:0;font-size:11.5px;line-height:1.35;color:#f3edff;overflow-wrap:anywhere}
+label.radio .radio-texto small{display:block;color:#bcafe4;font-size:10.5px;margin-top:2px}
+label.radio:has(input:checked){background:rgba(255,95,200,.13);border-color:rgba(255,120,215,.4)}
+.acoes-lista{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.acoes-lista button{flex:1;min-width:88px;min-height:40px;font-size:13px;padding:0 10px}
+.nota-campo{font-size:11px;color:#bcb0e2;margin-top:7px;line-height:1.45}
+/* Fila */
+.fila-topo{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.fila-topo h2{font-size:16px;font-weight:700}
+.fila-topo small{font-size:11.5px;color:#cbbff0;text-align:right}
+#statusFila{font-size:12.5px;color:#e7e0ff;margin-top:7px;overflow-wrap:anywhere}
+#andamento{height:8px;border-radius:8px;background:#070324;overflow:hidden;margin-top:9px}
 #barra{height:100%;width:0;background:linear-gradient(90deg,#ff4fc0,#6ff0ff);border-radius:8px;transition:width .3s}
 #andamento.espera #barra{width:35%;animation:vai 1.3s ease-in-out infinite alternate}
 @keyframes vai{from{margin-left:0}to{margin-left:65%}}
-#status,#arquivo{text-align:center;overflow-wrap:anywhere}
-#status:not(:empty){margin-top:8px}
-#status.erro{color:#ffa3c4}
-#arquivo{color:#8ff4ff;font-size:13px}
-#log{font:11px/1.4 monospace;color:#d8ceff;white-space:pre-wrap;overflow-wrap:anywhere;max-height:22vh;overflow:auto;margin-top:8px;user-select:text}
+.fila-acoes{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+.fila-acoes button{min-height:40px;font-size:12.5px;padding:0 8px}
+.fila-acoes .largo{grid-column:1 / -1}
+.lista-itens{display:flex;flex-direction:column;gap:8px;margin-top:11px;max-height:49vh;overflow:auto;padding-right:2px}
+.item{display:flex;gap:9px;align-items:flex-start;border:1px solid rgba(130,110,220,.3);border-radius:14px;background:rgba(7,3,36,.58);padding:9px 10px}
+.capa-mini{width:40px;height:40px;flex:none;border-radius:10px;background:linear-gradient(135deg,rgba(255,95,200,.35),rgba(133,246,255,.2));border:1px solid rgba(255,140,220,.28);display:flex;align-items:center;justify-content:center;color:#ffe4fa;font-size:19px}
+.item-corpo{min-width:0;flex:1}
+.item-topo{display:flex;align-items:flex-start;gap:6px}
+.item-titulo{min-width:0;flex:1;font-size:13px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.item-sub{font-size:11px;color:#c3b7e7;margin-top:2px;overflow-wrap:anywhere;line-height:1.35}
+.item-status{font-size:11px;margin-top:3px;color:#d9d0ff;overflow-wrap:anywhere}
+.item-status.erro{color:#ffb0c8}
+.item-status.ok{color:#a7ffe0}
+.barra-item-fundo{height:5px;border-radius:5px;background:#0b0730;overflow:hidden;margin-top:6px}
+.barra-item{height:100%;width:0;background:linear-gradient(90deg,#ff4fc0,#6ff0ff);border-radius:5px;transition:width .3s}
+.item-acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.item-acoes button{min-height:32px;font-size:11.5px;padding:0 10px;border-radius:9px;background:#33227c}
+.item-acoes button.perigo{background:rgba(82,22,66,.8);border:1px solid rgba(255,120,190,.3)}
+.vazio{text-align:center;padding:22px 8px 10px;color:#d2c8f4;font-size:13px;line-height:1.5}
+.vazio strong{display:block;color:#fff;font-size:15px;margin-bottom:4px}
+.vazio button{margin-top:12px}
+/* Biblioteca */
+.biblioteca-topo{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:2px}
+.biblioteca-topo h2{font-size:16px}
+.biblioteca-topo small{font-size:11.5px;color:#cbbff0}
+.lista-biblioteca{display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:58vh;overflow:auto;padding-right:2px}
+.bib-item{display:flex;gap:9px;align-items:flex-start;border:1px solid rgba(130,110,220,.3);border-radius:14px;background:rgba(7,3,36,.58);padding:9px 10px}
+/* Ajustes */
+.secao-ajuste{margin-top:13px}
+.secao-ajuste:first-child{margin-top:0}
+.secao-ajuste h2{font-size:14px;font-weight:700;margin-bottom:2px}
+.secao-ajuste > p{font-size:11.5px;color:#c6bbe9;line-height:1.45;margin:5px 2px 0}
+.lote{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 2px;color:#f1e9ff;cursor:pointer;user-select:none}
+.lote strong{display:block;font-size:13.5px;font-weight:650}
+.lote small{display:block;color:#c2b5e9;font-size:11px;margin-top:2px;line-height:1.35}
+.lote input{position:absolute;width:1px;height:1px;opacity:0}
+.interruptor{flex:none;position:relative;width:45px;height:26px;border-radius:30px;background:#55457e;border:1px solid #8172ac;transition:background .2s}
+.interruptor::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#f3edff;transition:transform .22s cubic-bezier(.2,.9,.3,1.2)}
+.lote input:checked+.interruptor{background:#b450e2;border-color:#e9a1ff}
+.lote input:checked+.interruptor::after{transform:translateX(19px)}
+.info-bloco{border:1px solid rgba(140,120,230,.28);border-radius:13px;background:rgba(7,3,36,.55);padding:10px 11px;margin-top:12px;font-size:11.5px;color:#d7cdf7;line-height:1.5}
+.info-bloco strong{color:#fff;display:block;margin-bottom:3px;font-size:12px}
+/* Aviso flutuante */
+#toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,18px);z-index:20;max-width:min(420px,calc(100vw - 28px));padding:10px 13px;border-radius:12px;background:#1a1150;border:1px solid rgba(255,120,215,.5);box-shadow:0 8px 30px rgba(0,0,0,.45);color:#fff;font-size:12.5px;line-height:1.4;opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;text-align:center}
+#toast.visivel{opacity:1;transform:translate(-50%,0)}
+#toast.erro{border-color:rgba(255,120,160,.65);color:#ffd5e2}
 [hidden]{display:none!important}
-/* Deitado: imagem inteira à esquerda, com a própria imagem borrada atrás. */
-@media (orientation:landscape){
-  #fundo .borrado{display:block;filter:blur(24px) brightness(.6);transform:scale(1.15)}
-  #fundo .nitida{width:50%;object-fit:contain;object-position:50% 50%}
-  main{max-width:none;margin:0;width:50%;margin-left:50%;justify-content:center;padding:10px 18px}
-  .cartao{margin-top:12px;max-width:460px;width:100%;align-self:center}
-  header img{width:46px;height:46px}
+@keyframes brilho{to{transform:translateX(145%)}}
+@keyframes aparecer{from{opacity:0;transform:translateY(-9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes subir{from{opacity:0;transform:translateY(17px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulso{0%,100%{box-shadow:0 0 16px rgba(255,95,200,.5)}50%{box-shadow:0 0 24px rgba(255,95,200,.85)}}
+/* Paisagem: painel à direita, mantendo o fundo original. */
+@media (orientation:landscape) and (max-height:620px){
+  main{max-width:none;margin:0;width:56%;margin-left:44%;justify-content:flex-start;padding:10px 16px 12px}
+  header #marca{width:42px;height:42px}
+  h1{font-size:24px}
+  .abas{margin-top:10px}
+  .cartao{padding:12px}
+  #tab-inicio{justify-content:flex-start}
+  .lista-itens,.lista-biblioteca,.lista-faixas{max-height:38vh}
 }
-@media (min-width:700px) and (orientation:portrait){main{max-width:560px}h1{font-size:40px}header img{width:76px;height:76px}}
-@media (prefers-reduced-motion:reduce){#andamento.espera #barra{animation:none}#pixels{display:none}}
+@media (min-width:700px) and (orientation:portrait){main{max-width:560px}h1{font-size:38px}header #marca{width:72px;height:72px}.abas button{font-size:14px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#pixels{display:none}}
 </style>
 </head>
 <body>
-<div id="fundo" aria-hidden="true"><img onerror="this.hidden=true" class="borrado" src="fundo.jpg" alt=""><img onerror="this.hidden=true" class="nitida" src="fundo.jpg" alt=""></div>
+<div id="fundo" aria-hidden="true"></div>
 <canvas id="pixels" aria-hidden="true"></canvas>
 <div id="sombra" aria-hidden="true"></div>
 <main>
   <header>
-    <img onerror="this.hidden=true" src="logo.jpg" alt="">
+    <svg id="marca" viewBox="0 0 64 64" role="img" aria-label="Marca NASUNA" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="32" cy="32" r="30" fill="#180d45"/>
+      <path d="M15 36v-8m8 15V21m8 23V17m8 27V24m8 12v-7" fill="none" stroke="#f7eaff" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="32" cy="32" r="29" fill="none" stroke="#85f6ff" stroke-opacity=".48"/>
+    </svg>
     <div><h1>NASUNA</h1><p>para as suas noites em claro</p></div>
   </header>
-  <section class="cartao">
-<style>textarea,select{width:100%;padding:12px;border:1px solid #8066cf;border-radius:12px;background:#130e39;color:white;font:16px system-ui;margin:6px 0}button{margin:4px 0}#status{white-space:pre-line;max-height:24vh;overflow:auto}.cartao{background:#110b38dc}header{margin-bottom:40px}</style>
-<label for="urls">Arquivos de áudio · um link HTTPS por linha</label>
-<textarea id="urls" rows="3" placeholder="https://…/faixa.mp3" spellcheck="false"></textarea>
-<select id="dest"><option>Music / NASUNA</option><option>Pasta do app</option></select>
-<button class="grande" onclick="send('start')">Baixar lista</button>
-<button onclick="send('stop')">Cancelar</button>
-<button onclick="send('retry')">Retomar pendentes</button>
-<div id="andamento"><div id="barra"></div></div><div id="status" role="status"></div>
-</section></main>
+
+  <nav class="abas" role="tablist" aria-label="Seções do NASUNA">
+    <button type="button" role="tab" id="aba-inicio" data-tab="inicio" aria-controls="tab-inicio" aria-selected="true">Início</button>
+    <button type="button" role="tab" id="aba-fila" data-tab="fila" aria-controls="tab-fila" aria-selected="false" tabindex="-1">Fila <span class="contador" id="contFila" aria-hidden="true"></span></button>
+    <button type="button" role="tab" id="aba-biblioteca" data-tab="biblioteca" aria-controls="tab-biblioteca" aria-selected="false" tabindex="-1">Biblioteca <span class="contador" id="contBiblioteca" aria-hidden="true"></span></button>
+    <button type="button" role="tab" id="aba-ajustes" data-tab="ajustes" aria-controls="tab-ajustes" aria-selected="false" tabindex="-1">Ajustes</button>
+  </nav>
+
+  <div id="conteudo">
+    <section id="tab-inicio" role="tabpanel" aria-labelledby="aba-inicio">
+      <div class="cartao">
+        <div class="campo">
+          <textarea id="link" rows="1" inputmode="url" placeholder="Cole o link, playlist ou lista M3U" aria-label="Link de áudio, playlist M3U, Internet Archive ou Spotify" autocomplete="off" spellcheck="false"></textarea>
+          <button id="colar" type="button">Colar</button>
+        </div>
+        <div><span id="plataforma" class="etiqueta" aria-live="polite"></span></div>
+        <p class="dica" id="dicaLink">Links diretos HTTPS de MP3, M4A, AAC, Opus, OGG, FLAC ou WAV, listas M3U/M3U8, itens públicos do Internet Archive e links do Spotify.</p>
+        <button id="analisar" class="grande" type="button">Analisar link</button>
+        <div id="analisando" class="analisando" hidden><span class="roda" aria-hidden="true"></span><span id="analisandoTexto">Consultando metadados públicos…</span></div>
+        <p id="statusInicio" role="status" aria-live="polite"></p>
+        <div id="previa" hidden></div>
+        <p id="avisoSpotify" class="aviso" hidden></p>
+      </div>
+      <p class="plataformas">Links diretos · M3U/M3U8 · Internet Archive · Spotify com correspondência autorizada</p>
+      <p class="plataformas">YouTube, YouTube Music, SoundCloud, Bandcamp e Jamendo são reconhecidos, mas não têm extração de stream nesta build.</p>
+    </section>
+
+    <section id="tab-fila" role="tabpanel" aria-labelledby="aba-fila" hidden>
+      <div class="cartao">
+        <div class="fila-topo">
+          <h2>Sua fila</h2>
+          <small id="resumoFila">Sem itens</small>
+        </div>
+        <p id="statusFila" role="status" aria-live="polite">Pronto</p>
+        <div id="andamento"><div id="barra"></div></div>
+        <div class="fila-acoes">
+          <button id="btnIniciar" type="button">Iniciar pendentes</button>
+          <button id="btnPausar" type="button">Pausar fila</button>
+          <button id="btnRepetir" type="button">Repetir falhas</button>
+          <button id="btnCancelarTudo" type="button" class="perigo">Cancelar tudo</button>
+          <button id="btnLimpar" type="button" class="largo">Limpar finalizados</button>
+        </div>
+        <div id="listaFila" class="lista-itens"></div>
+      </div>
+    </section>
+
+    <section id="tab-biblioteca" role="tabpanel" aria-labelledby="aba-biblioteca" hidden>
+      <div class="cartao">
+        <div class="biblioteca-topo">
+          <h2>Biblioteca local</h2>
+          <small id="contagemBiblioteca">0 faixas</small>
+        </div>
+        <div id="listaBiblioteca" class="lista-biblioteca"></div>
+      </div>
+    </section>
+
+    <section id="tab-ajustes" role="tabpanel" aria-labelledby="aba-ajustes" hidden>
+      <div class="cartao">
+        <div class="secao-ajuste">
+          <h2>Pasta de destino</h2>
+          <div class="formatos" role="group" aria-label="Pasta de destino">
+            <button type="button" data-dest="0" aria-pressed="true">Music/NASUNA</button>
+            <button type="button" data-dest="1" aria-pressed="false">Download/NASUNA</button>
+          </div>
+          <p>Arquivos finalizados são organizados automaticamente via MediaStore, sem pedir permissão de armazenamento.</p>
+        </div>
+        <div class="secao-ajuste">
+          <h2>Downloads simultâneos</h2>
+          <div class="formatos" role="group" aria-label="Downloads simultâneos">
+            <button type="button" data-conc="1" aria-pressed="false">1</button>
+            <button type="button" data-conc="2" aria-pressed="true">2</button>
+            <button type="button" data-conc="3" aria-pressed="false">3</button>
+            <button type="button" data-conc="4" aria-pressed="false">4</button>
+          </div>
+          <p>De 1 a 4 downloads ao mesmo tempo. A alteração vale para o próximo início da fila.</p>
+        </div>
+        <div class="secao-ajuste">
+          <h2>Metadados</h2>
+          <label class="lote" for="embedTags">
+            <span><strong>Gravar tags ID3 em MP3</strong><small>Título, artista, álbum, ano, faixa, ISRC e capa quando disponíveis</small></span>
+            <input id="embedTags" type="checkbox" checked aria-label="Gravar tags ID3 em MP3">
+            <span class="interruptor" aria-hidden="true"></span>
+          </label>
+          <p>Os bytes originais de M4A, AAC, Opus, OGG, FLAC e WAV são preservados. Não há conversão fictícia entre formatos.</p>
+        </div>
+        <div class="secao-ajuste">
+          <h2>Notificações</h2>
+          <button id="btnNotificacoes" type="button" class="secundario">Abrir ajustes de notificação</button>
+        </div>
+        <div class="info-bloco"><strong>Provedores e limites desta build</strong>Downloads reais: links diretos HTTPS, M3U/M3U8, arquivos públicos do Internet Archive e Spotify resolvido por metadados públicos + correspondência conservadora em fonte autorizada. YouTube, YouTube Music, SoundCloud, Bandcamp e Jamendo são reconhecidos, mas não são baixados. Nenhuma DRM, CAPTCHA ou login é contornado.</div>
+        <div class="info-bloco"><strong>Privacidade e integridade</strong>A fila e a biblioteca ficam no armazenamento privado do app. Cada download valida HTTPS, redirecionamentos, tipo/assinatura do arquivo, tamanho, Content-MD5 quando presente e calcula SHA-256. Retomada usa Range quando o servidor suporta.</div>
+      </div>
+    </section>
+  </div>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
 <script>
-function parse(s){
- return s.trim().split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith('#')).map(x=>{
- let u=new URL(x)
- if(u.protocol!='https:'||u.username||u.password||!/[.]((mp3)|(m4a)|(ogg)|(opus)|(flac)|(wav))$/i.test(u.pathname))throw Error('Links de Spotify, YouTube Music e SoundCloud ainda não estão disponíveis nesta compilação. Use links diretos de áudio.')
- return u.href
- })
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var hasNative=!!window.Native;
+
+/* ===== Pixels caindo: identidade visual original, adaptada para poupar bateria ===== */
+var tela=$("pixels"), c=tela.getContext("2d"), pontos=[], L=0, A=0, antes=0, quadro=0;
+var reduz=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+var cores=["#ffffff","#ff6fd0","#6ff0ff","#c9b8ff"];
+function novo(y){
+  var t=2+Math.floor(Math.random()*3);
+  return {x:Math.random()*L,y:y,t:t,v:14+t*9+Math.random()*16,cor:cores[Math.floor(Math.random()*cores.length)],a:.35+Math.random()*.55};
 }
-function send(action){
- try{
- let list=action==='start'?parse(document.querySelector('#urls').value):[]
- if(action==='start'&&!list.length)throw Error('Cole os links da playlist M3U ou uma lista de arquivos.')
- Native.run(action,JSON.stringify(list),document.querySelector('#dest').selectedIndex)
- }catch(e){alert(e.message)}
+function medir(){
+  if(!c) return;
+  var r=Math.min(window.devicePixelRatio||1,2);
+  L=window.innerWidth;A=window.innerHeight;
+  tela.width=L*r;tela.height=A*r;c.setTransform(r,0,0,r,0,0);
+  var n=Math.min(110,Math.round(L*A/5200));
+  pontos=[];for(var i=0;i<n;i++)pontos.push(novo(Math.random()*A));
 }
-setInterval(()=>{let [p,s]=JSON.parse(Native.state());document.querySelector('#barra').style.width=p+'%';let a=document.querySelector('#status');if(a.textContent!==s)a.textContent=s},600)
-</script></body></html>
+function cair(agora){
+  quadro=requestAnimationFrame(cair);
+  if(!c||agora-antes<33)return;
+  var dt=Math.min(.1,(agora-antes)/1000);antes=agora;
+  c.clearRect(0,0,L,A);
+  for(var i=0;i<pontos.length;i++){
+    var p=pontos[i];p.y+=p.v*dt;
+    if(p.y>A+12){p=novo(-8)}
+    var x=Math.round(p.x),y=Math.round(p.y/2)*2;
+    c.fillStyle=p.cor;c.globalAlpha=p.a;c.fillRect(x,y,p.t,p.t);
+    c.globalAlpha=p.a*.35;c.fillRect(x,y-p.t-2,p.t,p.t);
+  }
+  c.globalAlpha=1;
+}
+function ligar(){if(reduz||quadro||document.hidden)return;antes=performance.now();quadro=requestAnimationFrame(cair)}
+function desligar(){cancelAnimationFrame(quadro);quadro=0}
+window.addEventListener("resize",medir);
+document.addEventListener("visibilitychange",function(){document.hidden?desligar():ligar()});
+medir();ligar();
+
+/* ===== Utilidades de DOM (nunca inserir dados externos via innerHTML) ===== */
+function limpar(node){while(node.firstChild)node.removeChild(node.firstChild)}
+function el(tag,props,kids){
+  var n=document.createElement(tag);
+  if(props){
+    Object.keys(props).forEach(function(k){
+      var v=props[k];
+      if(v===null||v===undefined||v===false)return;
+      if(k==="text")n.textContent=v;
+      else if(k==="cls")n.className=v;
+      else if(k==="attrs"){Object.keys(v).forEach(function(a){if(v[a]!==null&&v[a]!==undefined&&v[a]!==false)n.setAttribute(a,String(v[a]))})}
+      else if(k==="on"){Object.keys(v).forEach(function(ev){n.addEventListener(ev,v[ev])})}
+      else if(k==="dataset"){Object.keys(v).forEach(function(d){n.dataset[d]=v[d]})}
+      else n[k]=v;
+    });
+  }
+  if(kids!==undefined&&kids!==null){
+    (Array.isArray(kids)?kids:[kids]).forEach(function(k){
+      if(k===null||k===undefined||k===false)return;
+      n.appendChild(typeof k==="string"?document.createTextNode(k):k);
+    });
+  }
+  return n;
+}
+function fmtDuration(ms){
+  var s=Math.max(0,Math.round((Number(ms)||0)/1000));
+  var h=Math.floor(s/3600), m=Math.floor((s%3600)/60), sec=s%60;
+  function p(n){return n<10?"0"+n:String(n)}
+  return h>0?h+":"+p(m)+":"+p(sec):m+":"+p(sec);
+}
+function fmtBytes(n){
+  n=Number(n)||0;
+  if(n<1024)return n+" B";
+  if(n<1024*1024)return (n/1024).toFixed(n<10240?1:0)+" KB";
+  if(n<1024*1024*1024)return (n/1048576).toFixed(n<10485760?1:0)+" MB";
+  return (n/1073741824).toFixed(2)+" GB";
+}
+function fmtDate(ts){
+  try{return new Date(Number(ts)||0).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})}catch(e){return ""}
+}
+var toastTimer=null;
+function toast(msg,erro){
+  var t=$("toast");
+  t.textContent=msg||"";
+  t.className="visivel"+(erro?" erro":"");
+  if(toastTimer)clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){t.className=""},4200);
+}
+
+/* ===== Estado e ponte nativa assíncrona ===== */
+var S={snapshot:null,preview:null,selected:{},candidateChoice:{},adding:false,analyzing:false,tab:"inicio",covers:{},lastQueueSig:"",lastLibSig:"",settings:{dest:0,concurrency:2,embedTags:true,paused:false},pendingActions:{}};
+var callbacks={}, cbSeq=0;
+function nextId(prefix){return prefix+(++cbSeq)}
+function bridgeCall(method,args,timeoutMs){
+  return new Promise(function(resolve,reject){
+    if(!hasNative){reject(new Error("Ponte nativa indisponível neste ambiente."));return}
+    var id=nextId(method==="run"?"a":"r");
+    var timer=setTimeout(function(){if(callbacks[id]){delete callbacks[id];reject(new Error("Tempo esgotado ao aguardar o aplicativo."))}},timeoutMs||30000);
+    callbacks[id]=function(value){clearTimeout(timer);resolve(value)};
+    try{
+      if(method==="run")Native.run(args.action,JSON.stringify(args.payload||{}),id);
+      else if(method==="resolve")Native.resolve(args.input,id);
+      else throw new Error("Método desconhecido");
+    }catch(e){clearTimeout(timer);delete callbacks[id];reject(e)}
+  });
+}
+function nativeAction(action,payload,timeoutMs){
+  return bridgeCall("run",{action:action,payload:payload||{}},timeoutMs||30000).then(function(res){
+    if(res&&typeof res.ok!=="undefined"&&res.message)toast(res.message,!res.ok);
+    return res;
+  },function(err){toast(err.message||"Falha na comunicação com o app.",true);return {ok:false,message:err.message||"erro"}});
+}
+window.__nasunaAction=handleNativeResult;
+window.__nasunaResolve=handleNativeResult;
+function handleNativeResult(id,json){
+  var f=callbacks[id];if(!f)return;delete callbacks[id];
+  var value;try{value=JSON.parse(json)}catch(e){value={status:"error",message:"Resposta inválida do aplicativo."}}
+  f(value);
+}
+window.__nasunaCover=function(id,data){
+  var f=callbacks[id];if(!f)return;delete callbacks[id];f(data);
+};
+
+function refreshState(){
+  if(!hasNative){if(!S.snapshot)applyFallbackState();return Promise.resolve(S.snapshot)}
+  return new Promise(function(resolve){
+    try{
+      var snap=JSON.parse(Native.state());
+      applySnapshot(snap);resolve(snap);
+    }catch(e){resolve(S.snapshot)}
+  });
+}
+function applyFallbackState(){
+  applySnapshot({queue:[],library:[],settings:{dest:0,concurrency:2,embedTags:true,paused:false},busy:false,active:0,pending:0,done:0,failed:0,message:"Ponte nativa indisponível neste ambiente"});
+}
+function applySnapshot(snap){
+  S.snapshot=snap||{};
+  var st=S.snapshot.settings||{};
+  S.settings={dest:Number(st.dest)||0,concurrency:Number(st.concurrency)||2,embedTags:st.embedTags!==false,paused:!!st.paused};
+  updateTabsCounts();
+  renderQueue();
+  renderLibrary();
+  syncSettingsControls();
+}
+
+/* ===== Abas ===== */
+var tabButtons=[].slice.call(document.querySelectorAll(".abas button[data-tab]"));
+function switchTab(tab,focus){
+  S.tab=tab;
+  tabButtons.forEach(function(b){
+    var on=b.dataset.tab===tab;
+    b.setAttribute("aria-selected",on?"true":"false");
+    b.tabIndex=on?0:-1;
+    var panel=$(b.getAttribute("aria-controls"));
+    if(panel)panel.hidden=!on;
+    if(on&&focus)b.focus();
+  });
+}
+tabButtons.forEach(function(b){
+  b.addEventListener("click",function(){switchTab(b.dataset.tab,false)});
+  b.addEventListener("keydown",function(e){
+    if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft"&&e.key!=="Home"&&e.key!=="End")return;
+    e.preventDefault();
+    var i=tabButtons.indexOf(b), n=tabButtons.length;
+    if(e.key==="ArrowRight")i=(i+1)%n;else if(e.key==="ArrowLeft")i=(i-1+n)%n;else if(e.key==="Home")i=0;else i=n-1;
+    switchTab(tabButtons[i].dataset.tab,true);
+  });
+});
+function updateTabsCounts(){
+  var q=(S.snapshot&&S.snapshot.queue)||[], lib=(S.snapshot&&S.snapshot.library)||[];
+  var ativos=0;
+  q.forEach(function(it){if(it.status==="pending"||it.status==="downloading"||it.status==="queued")ativos++});
+  var cf=$("contFila"), cb=$("contBiblioteca");
+  cf.textContent=ativos>0?String(ativos):"";cf.className="contador"+(ativos>0?" visivel":"");
+  cb.textContent=lib.length>0?String(lib.length):"";cb.className="contador"+(lib.length>0?" visivel":"");
+}
+
+/* ===== Início: reconhecimento, análise, prévia e seleção ===== */
+var linkInput=$("link"), btnAnalisar=$("analisar"), btnColar=$("colar");
+var AUDIO_RE=/\.(mp3|m4a|aac|ogg|opus|flac|wav)$/i;
+function detectLink(raw){
+  var u=(raw||"").trim();
+  if(!u)return {text:"",tone:"",hint:"Links diretos HTTPS de MP3, M4A, AAC, Opus, OGG, FLAC ou WAV, listas M3U/M3U8, itens públicos do Internet Archive e links do Spotify."};
+  if(u.indexOf("#EXT")===0||u.indexOf("#EXTM3U")>=0)return {text:"Lista M3U/M3U8 colada",tone:"ciano",hint:"A lista será interpretada e cada faixa HTTPS será exibida para seleção antes de entrar na fila."};
+  var parsed;try{parsed=new URL(u)}catch(e){return {text:"Link ainda inválido",tone:"erro",hint:"Cole um endereço HTTPS completo."}}
+  if(parsed.protocol!=="https:"||parsed.username||parsed.password){
+    return {text:"Somente HTTPS, sem credenciais",tone:"erro",hint:"Links HTTP, com usuário/senha ou inválidos são recusados por segurança."};
+  }
+  var h=parsed.hostname.toLowerCase();if(h.endsWith("."))h=h.slice(0,-1);
+  var p=parsed.pathname.toLowerCase();
+  if(h==="open.spotify.com"){
+    if(/^\/(intl-[a-z]{2}\/)?track\/[a-z0-9]+\/?$/.test(p))return {text:"Spotify · faixa",tone:"rosa",hint:"Metadados públicos do Spotify + correspondência conservadora no Internet Archive. Nada é baixado sem candidato confiável ou escolha manual."};
+    if(/^\/(intl-[a-z]{2}\/)?(album|playlist)\/[a-z0-9]+\/?$/.test(p))return {text:"Spotify · "+(p.indexOf("/album/")>=0?"álbum":"playlist"),tone:"rosa",hint:"As faixas públicas serão listadas com metadados, capa e candidatos do Internet Archive para você selecionar."};
+    return {text:"Spotify · tipo não suportado",tone:"alerta",hint:"Use links de faixa, álbum ou playlist. Artistas e outros tipos não são suportados."};
+  }
+  if(h==="music.youtube.com")return {text:"YouTube Music reconhecido · sem extração nesta build",tone:"alerta",hint:"Esta build não extrai streams do YouTube Music. Use link direto HTTPS, M3U, Internet Archive ou Spotify."};
+  if(h==="youtube.com"||h==="www.youtube.com"||h==="m.youtube.com"||h==="youtu.be")return {text:"YouTube reconhecido · sem extração nesta build",tone:"alerta",hint:"Esta build não extrai streams do YouTube. Use link direto HTTPS, M3U, Internet Archive ou Spotify."};
+  if(h==="soundcloud.com"||h==="www.soundcloud.com"||h==="m.soundcloud.com")return {text:"SoundCloud reconhecido · sem extração nesta build",tone:"alerta",hint:"Esta build não extrai streams do SoundCloud. Use link direto HTTPS, M3U, Internet Archive ou Spotify."};
+  if(h==="bandcamp.com"||h.endsWith(".bandcamp.com"))return {text:"Bandcamp reconhecido · sem extração nesta build",tone:"alerta",hint:"Esta build não extrai streams do Bandcamp. Use link direto HTTPS, M3U, Internet Archive ou Spotify."};
+  if(h==="jamendo.com"||h==="www.jamendo.com")return {text:"Jamendo reconhecido · sem extração nesta build",tone:"alerta",hint:"Esta build não extrai streams do Jamendo. Use link direto HTTPS, M3U, Internet Archive ou Spotify."};
+  if(h==="archive.org"||h==="www.archive.org"){
+    if(p.indexOf("/download/")===0&&AUDIO_RE.test(p))return {text:"Internet Archive · arquivo de áudio",tone:"ciano",hint:"Arquivo público do Internet Archive pronto para download direto."};
+    return {text:"Internet Archive · item público",tone:"ciano",hint:"Os arquivos de áudio do item serão listados para seleção."};
+  }
+  if(/\.(m3u|m3u8)$/.test(p))return {text:"Lista M3U/M3U8",tone:"ciano",hint:"A lista será carregada e cada faixa HTTPS será exibida para seleção."};
+  if(AUDIO_RE.test(p))return {text:"Link direto · "+p.slice(p.lastIndexOf(".")+1).toUpperCase(),tone:"ciano",hint:"O arquivo será baixado no formato original, com retomada e verificação de integridade."};
+  return {text:"Link não reconhecido",tone:"erro",hint:"Use link HTTPS direto de áudio, M3U/M3U8, item do Internet Archive ou link de faixa/álbum/playlist do Spotify."};
+}
+function updateLinkHint(){
+  var d=detectLink(linkInput.value);
+  var badge=$("plataforma");
+  badge.textContent=d.text;
+  badge.className="etiqueta"+(d.tone?" "+d.tone:"");
+  $("dicaLink").textContent=d.hint;
+  var spotify=/open\.spotify\.com/.test(linkInput.value)&&linkInput.value.trim()!=="";
+  var note=$("avisoSpotify");
+  if(spotify){note.hidden=false;note.className="aviso rosa";note.textContent="O Spotify não permite exportar músicas diretamente pelo NASUNA. Aqui usamos apenas metadados públicos e procuramos uma gravação compatível em fonte autorizada (Internet Archive); sem correspondência confiável, nada é baixado.";}
+  else note.hidden=true;
+}
+function autoGrow(){
+  linkInput.style.height="auto";
+  linkInput.style.height=Math.min(linkInput.scrollHeight||42,120)+"px";
+}
+linkInput.addEventListener("input",function(){
+  autoGrow();
+  updateLinkHint();
+  if(S.analyzing)return;
+  if(S.preview){clearPreview();setStartStatus("", "")}
+});
+btnColar.addEventListener("click",function(){
+  var text="";
+  try{
+    if(window.Native&&typeof Native.paste==="function")text=Native.paste()||"";
+    else if(navigator.clipboard&&navigator.clipboard.readText)text="";
+  }catch(e){text=""}
+  if(text){
+    linkInput.value=text.trim();autoGrow();updateLinkHint();clearPreview();setStartStatus("","");
+    linkInput.focus();
+  }else{
+    toast("Não foi possível ler a área de transferência. Toque e segure no campo para colar.",true);
+  }
+});
+linkInput.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();btnAnalisar.click()}});
+
+function setStartStatus(text,cls){
+  var s=$("statusInicio");s.textContent=text||"";s.className=cls||"";
+}
+function clearPreview(){
+  S.preview=null;S.selected={};S.candidateChoice={};
+  var p=$("previa");p.hidden=true;limpar(p);
+}
+function loadCover(url,img,fallback){
+  if(!url){img.hidden=true;fallback.hidden=false;return}
+  img.dataset.cover=url;
+  if(S.covers[url]){img.src=S.covers[url];img.hidden=false;fallback.hidden=true;return}
+  var id=nextId("c");
+  callbacks[id]=function(data){
+    if(!data)return;
+    S.covers[url]=data;
+    [].forEach.call(document.querySelectorAll("img[data-cover]"),function(node){
+      if(node.dataset.cover!==url)return;
+      node.src=data;node.hidden=false;
+      var fb=node.parentNode&&node.parentNode.querySelector(".capa-fallback");
+      if(fb)fb.hidden=true;
+    });
+  };
+  try{Native.cover(url,id)}catch(e){delete callbacks[id]}
+}
+function trackReady(t,i){
+  var tr=S.preview.tracks[i];
+  if(!tr)return false;
+  if(tr.status==="ready"&&tr.url)return true;
+  var ci=S.candidateChoice[i];
+  return ci!==undefined&&tr.candidates&&tr.candidates[ci]&&tr.candidates[ci].url;
+}
+function updatePreviewButton(){
+  var btn=$("btnAdicionar");
+  if(!btn||!S.preview)return;
+  var count=Object.keys(S.selected).filter(function(k){return S.selected[k]&&trackReady(0,Number(k))}).length;
+  btn.disabled=count===0||S.adding;
+  btn.textContent=S.adding?"Adicionando…":(count===0?"Selecione faixas para adicionar":(count===1?"Adicionar 1 faixa à fila":"Adicionar "+count+" faixas à fila"));
+}
+function renderPreview(result){
+  S.preview=result||{};S.selected={};S.candidateChoice={};
+  var box=$("previa");limpar(box);box.hidden=false;
+  var tracks=Array.isArray(S.preview.tracks)?S.preview.tracks:[];
+  var kind=S.preview.kind||"unsupported";
+  if(S.preview.status==="error"||tracks.length===0){
+    box.appendChild(el("div",{cls:"aviso "+(kind==="unsupported"?"rosa":"erro"),text:S.preview.message||"Não foi possível analisar este link."}));
+    return;
+  }
+  /* Cabeçalho da prévia */
+  var capa=el("div",{cls:"capa"});
+  var fallback=el("span",{cls:"capa-fallback",attrs:{"aria-hidden":"true"},text:"♪"});
+  var img=el("img",{attrs:{alt:"Capa de "+(S.preview.title||"faixa"),hidden:true}});
+  img.addEventListener("error",function(){img.hidden=true;fallback.hidden=false});
+  capa.appendChild(img);capa.appendChild(fallback);
+  var info=el("div",{cls:"previa-info"},[
+    el("h2",{text:S.preview.title||"Prévia"}),
+    el("p",{text:S.preview.subtitle||""}),
+    S.preview.source?el("span",{cls:"selo",text:S.preview.source}):null
+  ]);
+  box.appendChild(el("div",{cls:"previa-topo"},[capa,info]));
+  loadCover(S.preview.coverUrl,img,fallback);
+  box.appendChild(el("p",{cls:"mensagem-previa",text:S.preview.message||""}));
+
+  /* Lista de faixas */
+  var lista=el("div",{cls:"lista-faixas"});
+  tracks.forEach(function(tr,ti){
+    var initiallyReady=tr.status==="ready"&&!!tr.url;
+    if(initiallyReady)S.selected[ti]=true;
+    var cb=el("input",{type:"checkbox",attrs:{"aria-label":"Selecionar "+(tr.title||"faixa"),"data-track":String(ti)}});
+    cb.checked=!!initiallyReady;cb.disabled=!initiallyReady;
+    cb.addEventListener("change",function(){if(cb.checked)S.selected[ti]=true;else delete S.selected[ti];updatePreviewButton()});
+    var checkLabel=el("label",{cls:"faixa-check"},[cb,el("span",{attrs:{"aria-hidden":"true"},text:"✓"})]);
+    var titulo=tr.title||"Faixa sem título";
+    var artista=tr.artist||"";
+    var linha1=artista?artista+" — "+titulo:titulo;
+    var meta=[];
+    if(tr.album)meta.push(tr.album);
+    if(tr.year)meta.push(tr.year);
+    if(tr.durationMs)meta.push(fmtDuration(tr.durationMs));
+    if(tr.source)meta.push(tr.source);
+    var chipText="Pronto", chipCls="pronto";
+    if(!initiallyReady){chipText=(tr.candidates&&tr.candidates.length)?"Escolher candidato":"Sem correspondência";chipCls="revisar"}
+    var chip=el("span",{cls:"chip "+chipCls,text:chipText});
+    var texto=el("div",{cls:"faixa-texto"},[
+      el("strong",{text:linha1}),
+      el("small",{text:meta.join(" · ")}),
+      tr.matchReason?el("small",{text:tr.matchReason}):null
+    ]);
+    var topo=el("div",{cls:"faixa-topo"},[checkLabel,texto,chip]);
+    var faixa=el("div",{cls:"faixa"},[topo]);
+    var cands=Array.isArray(tr.candidates)?tr.candidates:[];
+    if(!initiallyReady&&cands.length){
+      var det=el("details",{cls:"candidatos",open:true});
+      det.appendChild(el("summary",{text:"Candidatos encontrados ("+cands.length+") — escolha um"}));
+      det.appendChild(el("p",{cls:"aviso-mini",text:"A correspondência automática não foi confiável. Confira título, artista, duração e versão antes de escolher."}));
+      cands.forEach(function(cd,ci){
+        var rid=nextId("rd");
+        var radio=el("input",{type:"radio",name:"cand-"+ti,attrs:{value:String(ci)}});
+        radio.addEventListener("change",function(){
+          if(!radio.checked)return;
+          S.candidateChoice[ti]=ci;S.selected[ti]=true;cb.disabled=false;cb.checked=true;
+          chip.textContent="Candidato selecionado";chip.className="chip pronto";
+          updatePreviewButton();
+        });
+        var linha=cd.title||"Sem título";
+        if(cd.artist)linha=cd.artist+" — "+linha;
+        var meta2=[];
+        if(cd.durationMs)meta2.push(fmtDuration(cd.durationMs));
+        if(cd.year)meta2.push(cd.year);
+        if(cd.source)meta2.push(cd.source);
+        meta2.push("confiança "+Math.round((Number(cd.confidence)||0)*100)+"%");
+        if(cd.versionTag&&cd.versionTag!=="original")meta2.push(cd.versionTag);
+        var lab=el("label",{cls:"radio",attrs:{for:rid}},[radio,el("span",{cls:"radio-texto"},[linha,el("small",{text:meta2.join(" · ")})])]);
+        radio.id=rid;
+        det.appendChild(lab);
+      });
+      faixa.appendChild(det);
+    }
+    lista.appendChild(faixa);
+  });
+  box.appendChild(lista);
+  var btn=el("button",{type:"button",cls:"grande",id:"btnAdicionar",attrs:{style:"margin-top:11px"}});
+  btn.addEventListener("click",function(){addSelectedFromPreview()});
+  box.appendChild(btn);
+  updatePreviewButton();
+}
+
+btnAnalisar.addEventListener("click",function(){
+  if(S.analyzing)return;
+  var text=linkInput.value.trim();
+  if(!text){setStartStatus("Cole um link primeiro.","erro");linkInput.focus();return}
+  S.analyzing=true;btnAnalisar.disabled=true;btnAnalisar.textContent="Analisando…";btnColar.disabled=true;
+  $("analisando").hidden=false;setStartStatus("","");clearPreview();
+  var slow=setTimeout(function(){if(S.analyzing)$("analisandoTexto").textContent="Playlist grande ou serviço lento: ainda consultando fontes públicas…"},12000);
+  bridgeCall("resolve",{input:text},240000).then(function(res){
+    clearTimeout(slow);
+    S.analyzing=false;btnAnalisar.disabled=false;btnAnalisar.textContent="Analisar link";btnColar.disabled=false;$("analisando").hidden=true;$("analisandoTexto").textContent="Consultando metadados públicos…";
+    if(!res){setStartStatus("Não foi possível analisar o link.","erro");return}
+    if(res.status==="error"||!res.tracks||!res.tracks.length){
+      setStartStatus(res.message||"Não foi possível analisar este link.","erro");
+      renderPreview(res);
+      return;
+    }
+    setStartStatus("","");renderPreview(res);
+  },function(err){
+    clearTimeout(slow);
+    S.analyzing=false;btnAnalisar.disabled=false;btnAnalisar.textContent="Analisar link";btnColar.disabled=false;$("analisando").hidden=true;
+    setStartStatus(err.message||"Tempo esgotado ao analisar o link.","erro");
+  });
+});
+
+function addSelectedFromPreview(){
+  if(!S.preview||S.adding)return;
+  var tracks=[], indices=Object.keys(S.selected).map(Number).filter(function(i){return S.selected[i]&&trackReady(0,i)}).sort(function(a,b){return a-b});
+  indices.forEach(function(i){
+    var tr=S.preview.tracks[i];if(!tr)return;
+    var chosen=null;
+    if(!(tr.status==="ready"&&tr.url)){
+      var ci=S.candidateChoice[i];
+      chosen=tr.candidates&&tr.candidates[ci];
+      if(!chosen||!chosen.url)return;
+    }
+    var url=chosen?chosen.url:tr.url;
+    tracks.push({
+      title:tr.title||(chosen&&chosen.title)||"",
+      artist:tr.artist||(chosen&&chosen.artist)||"",
+      album:tr.album||(chosen&&chosen.album)||"",
+      year:tr.year||(chosen&&chosen.year)||"",
+      trackNo:Number(tr.trackNo)||0,
+      isrc:tr.isrc||"",
+      durationMs:Number(tr.durationMs)||(chosen?Number(chosen.durationMs)||0:0),
+      coverUrl:tr.coverUrl||"",
+      source:tr.source||"",
+      pageUrl:tr.pageUrl||"",
+      url:url,
+      provider:chosen?(chosen.source||"Internet Archive"):(tr.provider||""),
+      status:"ready"
+    });
+  });
+  if(!tracks.length){toast("Selecione ao menos uma faixa pronta ou escolha um candidato.",true);return}
+  S.adding=true;updatePreviewButton();
+  var rawInput=linkInput.value.trim();
+  var safeInputUrl=S.preview.pageUrl||(rawInput.length<=2048&&rawInput.indexOf("\n")<0?rawInput:"");
+  var payload={tracks:tracks,dest:S.settings.dest||0,inputUrl:safeInputUrl,start:true};
+  nativeAction("add",payload,30000).then(function(res){
+    S.adding=false;updatePreviewButton();
+    refreshState();
+    if(res&&res.ok&&Number(res.added)>0){
+      linkInput.value="";autoGrow();updateLinkHint();clearPreview();setStartStatus("","");
+      switchTab("fila",false);
+    }
+  });
+}
+
+/* ===== Fila ===== */
+var statusFilaLabels={pending:"Na fila",downloading:"Baixando",queued:"Na fila",done:"Concluído",failed:"Falhou",cancelled:"Cancelado",needs_review:"Revisar"};
+function queueSignature(q){
+  return q.map(function(it){return [it.id,it.status,it.error,it.title,it.artist,it.fileName,it.source,it.extension,it.dest].join("|")}).join("&&");
+}
+function renderQueue(){
+  var snap=S.snapshot||{}, q=Array.isArray(snap.queue)?snap.queue:[];
+  var sig=queueSignature(q);
+  $("statusFila").textContent=snap.message||"Pronto";
+  var active=0,pending=0,done=0,failed=0,cancelled=0,other=0,counted=0;
+  q.forEach(function(it){
+    if(it.status==="downloading")active++;
+    else if(it.status==="pending"||it.status==="queued")pending++;
+    else if(it.status==="done")done++;
+    else if(it.status==="failed")failed++;
+    else if(it.status==="cancelled")cancelled++;
+    else other++;
+    if(it.status!=="needs_review")counted++;
+  });
+  var processed=done+failed+cancelled;
+  $("resumoFila").textContent=q.length===0?"Sem itens":(processed+" de "+counted+" processado(s)"+(active?" · "+active+" ativo(s)":"")+(pending?" · "+pending+" na fila":""));
+  var pct=counted>0?Math.round(processed*100/counted):0;
+  $("barra").style.width=pct+"%";
+  $("andamento").className=(snap.busy&&counted===0)?"espera":"";
+  var ini=$("btnIniciar"),pau=$("btnPausar"),rep=$("btnRepetir"),can=$("btnCancelarTudo"),lim=$("btnLimpar");
+  ini.disabled=(pending===0&&!S.settings.paused)||!!snap.busy;
+  ini.textContent=S.settings.paused?"Retomar fila":"Iniciar pendentes";
+  pau.disabled=!snap.busy||S.settings.paused;
+  rep.disabled=(failed+cancelled)===0;
+  can.disabled=(active+pending)===0;
+  lim.disabled=(done+failed+cancelled)===0;
+  if(sig!==S.lastQueueSig){
+    S.lastQueueSig=sig;
+    var list=$("listaFila");limpar(list);
+    if(q.length===0){
+      var v=el("div",{cls:"vazio"},[el("strong",{text:"Sua fila está vazia"}),el("span",{text:"Analise um link na aba Início e adicione as faixas selecionadas."})]);
+      var go=el("button",{type:"button",text:"Ir para Início"});go.addEventListener("click",function(){switchTab("inicio",false)});v.appendChild(go);
+      list.appendChild(v);
+    }else{
+      q.forEach(function(it){
+        var title=it.title?(it.artist?it.artist+" — "+it.title:it.title):(it.fileName||"Faixa");
+        var status=it.status||"pending";
+        var statusText=statusFilaLabels[status]||status;
+        if(it.error)statusText+=" · "+it.error;
+        var chipCls=status==="done"?"pronto":(status==="failed"?"erro":(status==="needs_review"?"revisar":""));
+        var mini=el("div",{cls:"capa-mini",attrs:{"aria-hidden":"true"},text:"♪"});
+        var subParts=[];
+        if(it.source)subParts.push(it.source);
+        if(it.extension)subParts.push(it.extension.toUpperCase());
+        if(status==="done"&&it.fileName)subParts.push(it.fileName);
+        else if(it.fileName)subParts.push(it.fileName);
+        subParts.push(status==="done"?"Salvo em "+(Number(it.dest)===1?"Download/NASUNA":"Music/NASUNA"):(status==="needs_review"?"Aguardando revisão":"Fila persistente"));
+        var sub=el("div",{cls:"item-sub",text:subParts.filter(Boolean).join(" · ")});
+        var statusLine=el("div",{cls:"item-status "+(status==="failed"?"erro":(status==="done"?"ok":""))+" item-progresso",text:statusText});
+        var barra=el("div",{cls:"barra-item-fundo"},[el("div",{cls:"barra-item"})]);
+        var actions=el("div",{cls:"item-acoes"});
+        if(status==="pending"||status==="downloading"||status==="queued"){
+          actions.appendChild(qActionButton("Cancelar","cancel",it.id,"perigo"));
+        }
+        if(status==="failed"||status==="cancelled"){
+          actions.appendChild(qActionButton("Tentar de novo","retry",it.id,""));
+        }
+        actions.appendChild(qActionButton("Remover","remove",it.id,"perigo"));
+        var corpo=el("div",{cls:"item-corpo"},[
+          el("div",{cls:"item-topo"},[el("div",{cls:"item-titulo",text:title}),el("span",{cls:"chip "+chipCls,text:statusText.split(" · ")[0]})]),
+          sub,statusLine,barra,actions
+        ]);
+        var item=el("div",{cls:"item",dataset:{qbox:String(it.id)}},[mini,corpo]);
+        list.appendChild(item);
+      });
+    }
+  }
+  updateQueueProgressBars(q);
+}
+function qActionButton(label,act,id,cls){
+  var b=el("button",{type:"button",cls:cls,text:label,dataset:{qact:act,qid:String(id)}});
+  return b;
+}
+function updateQueueProgressBars(q){
+  q.forEach(function(it){
+    var box=document.querySelector('[data-qbox="'+it.id+'"]');if(!box)return;
+    var barra=box.querySelector(".barra-item");if(!barra)return;
+    var pct=it.status==="done"?100:Math.max(0,Math.min(100,Number(it.progress)||0));
+    barra.style.width=pct+"%";
+    var line=box.querySelector(".item-progresso");if(!line)return;
+    var status=it.status||"pending";
+    if(status==="downloading"){
+      line.textContent=it.total>0?(fmtBytes(it.bytes)+" / "+fmtBytes(it.total)+" · "+pct+"%"):(fmtBytes(it.bytes)+" recebidos"+(it.attempt>1?" · tentativa "+it.attempt:""));
+    }else if(status==="pending"||status==="queued"){
+      line.textContent=(statusFilaLabels[status]||status)+(it.attempt>0?" · tentativa anterior "+it.attempt:"");
+    }else if(status==="done"){
+      line.textContent="Concluído"+(it.bytes?(" · "+fmtBytes(it.bytes)):"");
+    }else if(status==="failed"){
+      line.textContent="Falhou"+(it.error?" · "+it.error:"");
+    }else if(status==="cancelled"){
+      line.textContent="Cancelado"+(it.error?" · "+it.error:"");
+    }else if(status==="needs_review"){
+      line.textContent="Revisar"+(it.error?" · "+it.error:"");
+    }
+  });
+}
+$("listaFila").addEventListener("click",function(ev){
+  var b=ev.target.closest?ev.target.closest("button[data-qact]"):null;
+  if(!b)return;
+  var id=Number(b.dataset.qid), act=b.dataset.qact;
+  if(S.pendingActions[id+":"+act])return;
+  var key=id+":"+act;S.pendingActions[key]=true;b.disabled=true;
+  var payload=act==="retry"||act==="remove"||act==="cancel"?{id:id}:{};
+  nativeAction(act,payload,30000).then(function(){delete S.pendingActions[key];refreshState()});
+});
+$("btnIniciar").addEventListener("click",function(){nativeAction(S.settings.paused?"resume":"start",{},30000).then(refreshState)});
+$("btnPausar").addEventListener("click",function(){nativeAction("pause",{},30000).then(refreshState)});
+$("btnRepetir").addEventListener("click",function(){nativeAction("retry",{id:0},30000).then(refreshState)});
+$("btnCancelarTudo").addEventListener("click",function(){nativeAction("cancel",{},30000).then(refreshState)});
+$("btnLimpar").addEventListener("click",function(){nativeAction("clearQueue",{},30000).then(refreshState)});
+
+/* ===== Biblioteca ===== */
+function renderLibrary(){
+  var snap=S.snapshot||{}, lib=Array.isArray(snap.library)?snap.library:[];
+  $("contagemBiblioteca").textContent=lib.length+(lib.length===1?" faixa":" faixas");
+  var sig=lib.map(function(it){return [it.savedUri,it.title,it.fileName,it.updatedAt,it.dest].join("|")}).join("&&");
+  if(sig===S.lastLibSig)return;S.lastLibSig=sig;
+  var list=$("listaBiblioteca");limpar(list);
+  if(lib.length===0){
+    list.appendChild(el("div",{cls:"vazio"},[
+      el("strong",{text:"Nenhum download concluído ainda"}),
+      el("span",{text:"As faixas finalizadas aparecem aqui e continuam salvas mesmo se você limpar a fila."})
+    ]));
+    return;
+  }
+  lib.forEach(function(it){
+    var title=it.title?(it.artist?it.artist+" — "+it.title:it.title):(it.fileName||"Faixa");
+    var meta=[];
+    if(it.album)meta.push(it.album);
+    if(it.year)meta.push(it.year);
+    if(it.extension)meta.push(it.extension.toUpperCase());
+    if(it.source)meta.push(it.source);
+    meta.push("Salvo em "+(Number(it.dest)===1?"Download/NASUNA":"Music/NASUNA"));
+    if(it.updatedAt)meta.push(fmtDate(it.updatedAt));
+    var mini=el("div",{cls:"capa-mini",attrs:{"aria-hidden":"true"},text:"♪"});
+    var abrir=el("button",{type:"button",text:"Abrir",dataset:{bibact:"open",uri:it.savedUri||"",mime:it.mimeType||"audio/*"}});
+    var rem=el("button",{type:"button",cls:"perigo",text:"Remover da lista",dataset:{bibact:"remove",uri:it.savedUri||""}});
+    if(!it.savedUri)abrir.disabled=true;
+    var body=el("div",{cls:"item-corpo"},[
+      el("div",{cls:"item-titulo",text:title}),
+      el("div",{cls:"item-sub",text:meta.filter(Boolean).join(" · ")}),
+      el("div",{cls:"item-sub",text:it.fileName||""}),
+      el("div",{cls:"item-acoes"},[abrir,rem])
+    ]);
+    list.appendChild(el("div",{cls:"bib-item"},[mini,body]));
+  });
+}
+$("listaBiblioteca").addEventListener("click",function(ev){
+  var b=ev.target.closest?ev.target.closest("button[data-bibact]"):null;if(!b)return;
+  var act=b.dataset.bibact;
+  if(act==="open"){
+    if(!b.dataset.uri){toast("Arquivo indisponível.",true);return}
+    nativeAction("open",{uri:b.dataset.uri,mime:b.dataset.mime||"audio/*"},15000);
+  }else if(act==="remove"){
+    nativeAction("libraryRemove",{uri:b.dataset.uri},20000).then(refreshState);
+  }
+});
+
+/* ===== Ajustes ===== */
+function syncSettingsControls(){
+  [].forEach.call(document.querySelectorAll("[data-dest]"),function(b){b.setAttribute("aria-pressed",String(Number(b.dataset.dest)===S.settings.dest))});
+  [].forEach.call(document.querySelectorAll("[data-conc]"),function(b){b.setAttribute("aria-pressed",String(Number(b.dataset.conc)===S.settings.concurrency))});
+  $("embedTags").checked=!!S.settings.embedTags;
+}
+function saveSetting(patch){
+  S.settings=Object.assign({},S.settings,patch);
+  syncSettingsControls();
+  nativeAction("settings",{settings:patch},20000).then(refreshState);
+}
+[].forEach.call(document.querySelectorAll("[data-dest]"),function(b){
+  b.addEventListener("click",function(){saveSetting({dest:Number(b.dataset.dest)})});
+});
+[].forEach.call(document.querySelectorAll("[data-conc]"),function(b){
+  b.addEventListener("click",function(){saveSetting({concurrency:Number(b.dataset.conc)})});
+});
+$("embedTags").addEventListener("change",function(){saveSetting({embedTags:!!this.checked})});
+$("btnNotificacoes").addEventListener("click",function(){nativeAction("notificationSettings",{},15000)});
+
+/* ===== Inicialização ===== */
+updateLinkHint();
+applyFallbackState();
+if(hasNative){refreshState();setInterval(refreshState,700)}
+window.app={
+  link:function(u){linkInput.value=u||"";autoGrow();updateLinkHint();clearPreview()},
+  trocarAba:switchTab
+};
+})();
+</script>
+</body>
+</html>

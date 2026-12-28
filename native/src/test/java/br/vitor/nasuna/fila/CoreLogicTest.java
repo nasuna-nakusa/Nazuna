@@ -42,11 +42,22 @@ public class CoreLogicTest {
         assertEquals(LinkResolver.Kind.UNSUPPORTED, LinkResolver.classify("https://user:pass@cdn.example.org/a.mp3"));
         assertEquals(LinkResolver.Kind.UNSUPPORTED, LinkResolver.classify("javascript:alert(1)"));
         assertEquals(LinkResolver.Kind.UNSUPPORTED, LinkResolver.classify("https://open.spotify.com/artist/abc"));
+        assertEquals(LinkResolver.Kind.UNSUPPORTED, LinkResolver.classify("https://127.0.0.1/a.mp3"));
+        assertEquals(LinkResolver.Kind.UNSUPPORTED, LinkResolver.classify("https://localhost/a.mp3"));
+        assertEquals(LinkResolver.Kind.UNSUPPORTED, LinkResolver.classify("https://10.0.0.5/list.m3u"));
     }
 
     @Test public void extractsSpotifyIdAndCanonicalUrl() {
         assertEquals("4cOdK2wGLETKBW3PvgPWqT", LinkResolver.spotifyId("https://open.spotify.com/intl-pt/track/4cOdK2wGLETKBW3PvgPWqT?si=x"));
         assertEquals("https://cdn.example.org/a.mp3", LinkResolver.canonical("HTTPS://CDN.Example.org:443/a.mp3#frag"));
+        assertEquals("https://archive.org/download/id/Blue%20Danube.mp3",
+                LinkResolver.canonical("https://archive.org/download/id/Blue%20Danube.mp3?utm_source=x"));
+        // Parâmetros que podem compor assinatura de URL precisam ser preservados.
+        assertEquals("https://cdn.example.org/a.mp3?token=abc&sig=1",
+                LinkResolver.canonical("https://cdn.example.org/a.mp3?token=abc&si=share&sig=1&feature=x"));
+        Map<String, Object> direct = Resolver.resolveSync("https://cdn.example.org/a.mp3?token=abc&si=share");
+        Map<?, ?> tr = (Map<?, ?>) ((List<?>) direct.get("tracks")).get(0);
+        assertEquals("https://cdn.example.org/a.mp3?token=abc&si=share", tr.get("url"));
     }
 
     @Test public void parsesM3uWithMetadataAndRelativeUrls() {
@@ -61,6 +72,10 @@ public class CoreLogicTest {
         assertEquals("https://cdn.example.org/list/folder/b.ogg", entries.get(1).url);
         assertEquals("Artista", entries.get(1).artist);
         assertEquals("Título", entries.get(1).title);
+        List<M3uParser.Entry> blocked = M3uParser.parse(
+                "https://127.0.0.1/a.mp3\nhttps://10.0.0.2/b.mp3\nhttps://localhost/c.mp3\nhttps://cdn.example.org/ok.mp3\n", null);
+        assertEquals(1, blocked.size());
+        assertEquals("https://cdn.example.org/ok.mp3", blocked.get(0).url);
         assertTrue(M3uParser.looksLikeM3u("#EXTM3U\n#EXTINF:1,A"));
         assertFalse(M3uParser.looksLikeM3u("https://cdn.example.org/a.mp3"));
     }
@@ -73,6 +88,20 @@ public class CoreLogicTest {
         assertEquals("song (3).mp3", FileNames.unique("song.mp3", new HashSet<>(Arrays.asList("song.mp3", "song (2).mp3"))));
         assertEquals("song.mp3", FileNames.ensureExtension("song", "mp3"));
         assertEquals("song.MP3", FileNames.ensureExtension("song.MP3", "mp3"));
+        assertEquals("a+b.mp3", FileNames.fromUrl("https://cdn.example.org/a+b.mp3", "audio"));
+        assertEquals("Blue Danube.mp3", FileNames.fromUrl("https://archive.org/download/x/Blue%20Danube.mp3", "audio"));
+    }
+
+    @Test public void acceptsOnlyDownloadableAudioAndArchiveFileUrls() {
+        assertTrue(QueueStore.isDownloadableUrl("https://cdn.example.org/a/TRACK.FLAC?x=1"));
+        assertTrue(QueueStore.isDownloadableUrl("https://archive.org/download/blue-danube/18%20Blue%20Danube.mp3"));
+        assertTrue(QueueStore.isDownloadableUrl("https://archive.org/download/blue-danube/song.ogg"));
+        assertFalse(QueueStore.isDownloadableUrl("https://archive.org/details/blue-danube"));
+        assertFalse(QueueStore.isDownloadableUrl("https://archive.org/download/blue-danube/cover.jpg"));
+        assertFalse(QueueStore.isDownloadableUrl("https://archive.org/download/blue-danube/index.html"));
+        assertFalse(QueueStore.isDownloadableUrl("http://archive.org/download/blue-danube/song.mp3"));
+        assertFalse(QueueStore.isDownloadableUrl("https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT"));
+        assertFalse(QueueStore.isDownloadableUrl("javascript:alert(1)"));
     }
 
     @Test public void blocksPrivateHostLiterals() {
@@ -87,5 +116,14 @@ public class CoreLogicTest {
         assertFalse(UrlPolicy.isPrivateHostLiteral("example.com"));
         assertFalse(UrlPolicy.isPrivateHostLiteral("8.8.8.8"));
         assertFalse(UrlPolicy.isPrivateHostLiteral("172.32.0.1"));
+    }
+
+    @Test public void blocksPrivateIpv4MappedIpv6Address() throws Exception {
+        byte[] mapped = new byte[16];
+        mapped[10] = (byte) 0xff; mapped[11] = (byte) 0xff; mapped[12] = 127; mapped[13] = 0; mapped[14] = 0; mapped[15] = 1;
+        assertTrue(UrlPolicy.isPrivateAddress(java.net.InetAddress.getByAddress(mapped)));
+        byte[] pub = new byte[16];
+        pub[10] = (byte) 0xff; pub[11] = (byte) 0xff; pub[12] = 8; pub[13] = 8; pub[14] = 8; pub[15] = 8;
+        assertFalse(UrlPolicy.isPrivateAddress(java.net.InetAddress.getByAddress(pub)));
     }
 }

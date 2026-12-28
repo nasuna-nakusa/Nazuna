@@ -169,9 +169,11 @@ public final class Http {
         return h;
     }
 
-    private static boolean isClearlyNotMetadata(String type) {
+    static boolean isClearlyNotMetadata(String type) {
         if (type == null) return false;
         String t = type.trim().toLowerCase(java.util.Locale.ROOT);
+        // Listas M3U/M3U8 são frequentemente servidas com tipos audio/x-mpegurl.
+        if (t.contains("mpegurl") || t.equals("audio/m3u") || t.equals("audio/x-m3u")) return false;
         return t.startsWith("audio/") || t.startsWith("video/");
     }
 }

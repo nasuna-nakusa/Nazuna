@@ -96,21 +96,10 @@ public final class Id3Tag {
         byte[] tag = build(meta, cover, coverMime);
         File tmp = new File(file.getParentFile(), file.getName() + ".tagtmp");
         byte[] head = new byte[10];
-        long skip;
+        long skip = 0;
         try (InputStream in = new FileInputStream(file)) {
             int n = readFully(in, head);
-            skip = n >= 10 ? existingTagLength(head) : 0;
-            if (skip == 0) {
-                // a tag pode ser maior que 10 bytes; recalcula lendo o cabeçalho completo
-                skip = 0;
-            }
-        }
-        // Para pular corretamente tags existentes, lê o cabeçalho inteiro em memória se necessário.
-        if (skip == 10) {
-            try (InputStream in = new FileInputStream(file)) {
-                byte[] all = readAllLimited(in, 1024 * 1024);
-                skip = existingTagLength(all);
-            }
+            if (n == 10) skip = headerTagLength(head);
         }
         try (InputStream in = new FileInputStream(file); OutputStream out = new FileOutputStream(tmp)) {
             skipFully(in, skip);
@@ -144,15 +133,16 @@ public final class Id3Tag {
         return off;
     }
 
-    private static byte[] readAllLimited(InputStream in, int max) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buf = new byte[8192];
-        while (out.size() < max) {
-            int n = in.read(buf, 0, Math.min(buf.length, max - out.size()));
-            if (n < 0) break;
-            out.write(buf, 0, n);
-        }
-        return out.toByteArray();
+    private static long headerTagLength(byte[] head) {
+        if (head == null || head.length < 10) return 0;
+        if (head[0] != 'I' || head[1] != 'D' || head[2] != '3') return 0;
+        int major = head[3] & 0xFF;
+        if (major < 2 || major > 4) return 0;
+        long size = ((long) (head[6] & 0x7F) << 21) | ((long) (head[7] & 0x7F) << 14)
+                | ((long) (head[8] & 0x7F) << 7) | (long) (head[9] & 0x7F);
+        long total = 10 + size;
+        if (major == 4 && (head[5] & 0x10) != 0) total += 10;
+        return total;
     }
 
     private static void skipFully(InputStream in, long n) throws IOException {

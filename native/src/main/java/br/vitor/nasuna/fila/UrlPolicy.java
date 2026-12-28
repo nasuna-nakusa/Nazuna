@@ -75,6 +75,16 @@ public final class UrlPolicy {
         if (b != null && b.length == 16) {
             int b0 = b[0] & 0xff;
             if ((b0 & 0xfe) == 0xfc) return true;
+            // IPv4-mapeado (::ffff:a.b.c.d): valida os 4 bytes finais como IPv4.
+            boolean mapped = true;
+            for (int i = 0; i < 10; i++) if (b[i] != 0) { mapped = false; break; }
+            if (mapped && (b[10] & 0xff) == 0xff && (b[11] & 0xff) == 0xff) {
+                try {
+                    return isPrivateAddress(InetAddress.getByAddress(new byte[]{b[12], b[13], b[14], b[15]}));
+                } catch (Exception e) {
+                    return true;
+                }
+            }
         }
         return isPrivateHostLiteral(a.getHostAddress());
     }

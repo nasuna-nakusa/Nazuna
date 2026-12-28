@@ -1,3 +1,28 @@
 plugins { id 'com.android.application' version '8.8.2' }
 repositories { google(); mavenCentral() }
-android { namespace 'br.vitor.nasuna.fila'; compileSdk 35; defaultConfig { applicationId 'br.vitor.nasuna.fila'; minSdk 29; targetSdk 35; versionCode 40; versionName '4.0-dev' } }
+android {
+    namespace 'br.vitor.nasuna.fila'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'br.vitor.nasuna.fila'
+        minSdk 29
+        targetSdk 35
+        versionCode 40
+        versionName '4.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+    lint {
+        abortOnError true
+        checkReleaseBuilds false
+        warningsAsErrors false
+    }
+}
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

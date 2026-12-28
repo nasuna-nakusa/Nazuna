@@ -127,7 +127,9 @@ public final class HttpFileDownloader {
                 if (existing > 0 && total > 0 && existing == total) {
                     return finish(part, c.getURL().toString(), contentType, disposition, c.getHeaderField("Content-MD5"));
                 }
+                boolean partialTooLarge = existing > 0 && total > 0 && existing > total;
                 deleteQuietly(part);
+                if (partialTooLarge) throw new IOException("Arquivo parcial maior que o remoto; reiniciando download");
                 throw new HttpStatusException(code, -1);
             }
             if (code != 200 && code != 206) {

@@ -81,7 +81,8 @@ public final class M3uParser {
             else if (base != null) u = base.resolve(line);
             else return null;
             if (!"https".equalsIgnoreCase(u.getScheme()) || u.getUserInfo() != null) return null;
-            if (u.getHost() == null || u.getHost().trim().isEmpty()) return null;
+            String host = u.getHost();
+            if (host == null || host.trim().isEmpty() || UrlPolicy.isPrivateHostLiteral(host)) return null;
             return u.toString();
         } catch (Exception e) {
             return null;

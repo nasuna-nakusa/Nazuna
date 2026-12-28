@@ -1,6 +1,8 @@
 # Compilação e componentes locais
 /build/
+native/build/
 *.apk
+*.idsig
 *.aab
 *.dex
 *.class

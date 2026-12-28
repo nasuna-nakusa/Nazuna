@@ -50,7 +50,8 @@ public final class FileNames {
             String path = new URI(url).getPath();
             String base = path == null ? "" : path.substring(path.lastIndexOf('/') + 1);
             if (base.isEmpty()) base = fallback;
-            try { base = java.net.URLDecoder.decode(base, "UTF-8"); } catch (Exception ignored) {}
+            // '+' no caminho é literal; URLDecoder só deve decodificar %XX.
+            try { base = java.net.URLDecoder.decode(base.replace("+", "%2B"), "UTF-8"); } catch (Exception ignored) {}
             return sanitize(base, fallback);
         } catch (Exception e) {
             return sanitize(fallback, "audio");

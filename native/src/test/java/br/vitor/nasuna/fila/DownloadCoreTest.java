@@ -193,6 +193,39 @@ public class DownloadCoreTest {
         }
     }
 
+    @Test public void oversizedPartialRestartsFromScratchOn416() throws Exception {
+        final byte[] full = mp3(80);
+        final AtomicInteger ranged = new AtomicInteger();
+        handler("/restart416.mp3", ex -> {
+            String range = ex.getRequestHeaders().getFirst("Range");
+            if (range != null) {
+                ranged.incrementAndGet();
+                ex.getResponseHeaders().add("Content-Range", "bytes */" + full.length);
+                ex.sendResponseHeaders(416, -1);
+                ex.close();
+            } else {
+                send(ex, 200, "audio/mpeg", full, null, null);
+            }
+        });
+        File part = temp("restart416");
+        try (FileOutputStream out = new FileOutputStream(part)) { out.write(mp3(150)); }
+        HttpFileDownloader.Result r = new HttpFileDownloader(true, 1, 10)
+                .download("http://127.0.0.1:" + port + "/restart416.mp3", part, (b, t, a) -> {}, () -> false);
+        assertEquals(1, ranged.get());
+        assertEquals(full.length, r.bytes);
+        assertArrayEquals(full, java.nio.file.Files.readAllBytes(part.toPath()));
+    }
+
+    @Test public void metadataContentTypeAllowsM3uPlaylists() {
+        assertFalse(Http.isClearlyNotMetadata("audio/x-mpegurl"));
+        assertFalse(Http.isClearlyNotMetadata("audio/mpegurl; charset=utf-8"));
+        assertFalse(Http.isClearlyNotMetadata("application/vnd.apple.mpegurl"));
+        assertFalse(Http.isClearlyNotMetadata("text/html; charset=utf-8"));
+        assertFalse(Http.isClearlyNotMetadata("application/json"));
+        assertTrue(Http.isClearlyNotMetadata("audio/mpeg"));
+        assertTrue(Http.isClearlyNotMetadata("video/mp4"));
+    }
+
     @Test public void queueItemRoundTrip() {
         QueueItem q = new QueueItem();
         q.id = 42; q.url = "https://x/a.mp3"; q.title = "T"; q.artist = "A"; q.status = "pending"; q.total = 100; q.bytes = 10;

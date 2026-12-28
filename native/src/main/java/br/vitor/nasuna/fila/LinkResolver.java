@@ -23,6 +23,7 @@ public final class LinkResolver {
             if (h == null || h.trim().isEmpty()) return Kind.UNSUPPORTED;
             h = h.toLowerCase(Locale.ROOT);
             if (h.endsWith(".")) h = h.substring(0, h.length() - 1);
+            if (UrlPolicy.isPrivateHostLiteral(h)) return Kind.UNSUPPORTED;
             String p = u.getPath() == null ? "" : u.getPath().toLowerCase(Locale.ROOT);
             if (h.equals("open.spotify.com")) {
                 if (p.matches("/(intl-[a-z]{2}/)?track/[a-z0-9]+/?")) return Kind.SPOTIFY_TRACK;
@@ -84,7 +85,14 @@ public final class LinkResolver {
                 }
                 query = kept.length() == 0 ? null : kept.toString();
             }
-            return new URI(scheme, null, host, port, path, query, null).toString();
+            StringBuilder b = new StringBuilder();
+            b.append(scheme).append("://");
+            if (host.contains(":") && !host.startsWith("[")) b.append('[').append(host).append(']');
+            else b.append(host);
+            if (port != -1) b.append(':').append(port);
+            b.append(path);
+            if (query != null) b.append('?').append(query);
+            return b.toString();
         } catch (Exception e) {
             return value == null ? "" : value.trim();
         }

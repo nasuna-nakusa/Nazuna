@@ -128,6 +128,39 @@ public class MatchingAndMetadataTest {
         assertEquals(tag.length, Id3Tag.existingTagLength(tag));
     }
 
+    @Test public void id3ReplacesExistingTagWithoutTouchingAudio() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("nasuna-id3-").toFile();
+        java.io.File mp3 = new java.io.File(dir, "track.mp3");
+        byte[] oldTag = Id3Tag.build(meta("Antigo", "Velho", 0, ""), null, null);
+        byte[] audio = new byte[]{(byte) 0xFF, (byte) 0xFB, (byte) 0x90, 0x64, 1, 2, 3, 4, 5, 6, 7, 8};
+        java.io.ByteArrayOutputStream original = new java.io.ByteArrayOutputStream();
+        original.write(oldTag);
+        original.write(audio);
+        java.nio.file.Files.write(mp3.toPath(), original.toByteArray());
+
+        TrackMeta novo = meta("Novo Título", "Nova Artista", 0, "");
+        novo.album = "Novo Álbum";
+        novo.year = "2026";
+        novo.trackNo = 2;
+        assertTrue(Id3Tag.applyToMp3(mp3, novo, null, "image/jpeg"));
+        byte[] once = java.nio.file.Files.readAllBytes(mp3.toPath());
+        int tagLen = (int) Id3Tag.existingTagLength(once);
+        assertEquals('I', once[0]); assertEquals('D', once[1]); assertEquals('3', once[2]);
+        assertArrayEquals(audio, Arrays.copyOfRange(once, tagLen, once.length));
+        String latin = new String(once, StandardCharsets.ISO_8859_1);
+        assertTrue(latin.contains("TIT2"));
+        assertTrue(latin.contains("TALB"));
+        assertFalse(latin.contains("Antigo"));
+        assertFalse(latin.contains("Velho"));
+
+        // Reaplicar substitui a tag, sem acumular cabeçalhos ID3.
+        assertTrue(Id3Tag.applyToMp3(mp3, novo, null, "image/jpeg"));
+        byte[] twice = java.nio.file.Files.readAllBytes(mp3.toPath());
+        assertArrayEquals(once, twice);
+        assertTrue(mp3.delete());
+        assertTrue(dir.delete());
+    }
+
     @Test public void mapsExtensionsAndValidatesMagic() {
         assertEquals("mp3", AudioIdentifiers.extensionFor("https://x/a.MP3", null, null));
         assertEquals("m4a", AudioIdentifiers.extensionFor("https://x/noext", "audio/mp4", null));

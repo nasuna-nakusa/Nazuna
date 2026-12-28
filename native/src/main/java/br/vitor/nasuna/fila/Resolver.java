@@ -62,7 +62,7 @@ public final class Resolver {
                 if (l.isEmpty() || l.startsWith("#")) continue;
                 LinkResolver.Kind k = LinkResolver.classify(l);
                 if (k == LinkResolver.Kind.DIRECT_AUDIO) {
-                    tracks.add(trackMap(directMeta(l), LinkResolver.canonical(l), "Link direto"));
+                    tracks.add(trackMap(directMeta(l), l, "Link direto"));
                 } else ignored++;
             }
             if (!tracks.isEmpty()) {
@@ -83,7 +83,7 @@ public final class Resolver {
             out.put("source", "Link direto");
             TrackMeta meta = directMeta(url);
             setHeader(out, meta);
-            out.put("tracks", listOf(trackMap(meta, LinkResolver.canonical(url), "Link direto")));
+            out.put("tracks", listOf(trackMap(meta, url, "Link direto")));
             out.put("message", "Link direto de áudio reconhecido (" + FileNames.extension(url).toUpperCase(java.util.Locale.ROOT) + ").");
             return out;
         }
@@ -339,7 +339,7 @@ public final class Resolver {
             out.put("status", "done");
             out.put("source", "Internet Archive");
             setHeader(out, meta);
-            out.put("tracks", listOf(trackMap(meta, LinkResolver.canonical(url), "Internet Archive")));
+            out.put("tracks", listOf(trackMap(meta, url.trim(), "Internet Archive")));
             out.put("message", "Arquivo de áudio do Internet Archive reconhecido.");
             return out;
         }
