@@ -1,13 +1,12 @@
-# NASUNA 4.0
+# NASUNA 4.1 — Call of the Night Edition
 
 Aplicativo Android para baixar áudio de fontes permitidas, com fila persistente em segundo
-plano, prévia de faixas, biblioteca local e a identidade visual original do NASUNA (roxo
-escuro, rosa `#ff5fc8`, ciano `#85f6ff`, marca vetorial e pixels caindo).
+plano, prévia de faixas e biblioteca local. A edição inclui arte vetorial noturna,
+uma nova marca de lua e morcego e as cores `#080910`, `#11152D`, `#24143D`,
+`#A855F7`, `#EC4899`, `#818CF8` e `#F4F0FF`.
 
-> **Estado:** código Android Java (sem dependências em runtime), testes unitários JVM (31 testes),
-> workflow de CI e APK de desenvolvimento assinado localmente. O APK local usa uma chave de
-> desenvolvimento; não é uma assinatura de produção. O teste em aparelho/emulador não foi
-> executado neste ambiente (veja `docs/RELATORIO-TESTES.md`).
+> O APK local usa assinatura de desenvolvimento. Consulte
+> [a validação da versão 4.1](docs/NASUNA-4.1.md) para ver testes e limitações.
 
 ## Recursos
 
@@ -16,18 +15,22 @@ escuro, rosa `#ff5fc8`, ciano `#85f6ff`, marca vetorial e pixels caindo).
 - **Listas M3U/M3U8** por URL HTTPS ou texto M3U colado no fluxo de resolução.
 - **Internet Archive**: itens públicos (`archive.org/details/...`) têm arquivos de áudio
   listados para seleção e download real.
-- **Spotify**: faixa, álbum ou playlist via página pública de embed (sem login, sem DRM).
+- **Spotify**: faixa e álbum via embed público; playlists com paginação de metadados
+  públicos, nome, capa, quantidade e duração. Uma prévia incompleta é sinalizada.
   O NASUNA não exporta áudio do Spotify; ele usa os metadados públicos e procura uma
   gravação compatível em fonte autorizada (Internet Archive) com `AudioSourceResolver`.
   Correspondência ambígua ou com versão divergente (cover/remix/ao vivo etc.) não é
-  baixada automaticamente; o usuário escolhe um candidato na prévia.
+  baixada automaticamente; o usuário escolhe um candidato na prévia. A busca de fontes
+  para playlists exige indicação explícita de licença aberta no item do Internet Archive.
+  A ação **Baixar playlist inteira** põe na fila todas as faixas com fonte selecionável.
 - **Reconhecidos, mas sem extração nesta build:** YouTube, YouTube Music, SoundCloud,
   Bandcamp e Jamendo. O app informa isso claramente e não simula download.
-- **Fila persistente**: downloads individuais ou em lote, concorrência configurável (1–4),
+- **Fila persistente**: downloads individuais ou em lote, modos 1, 2, 4, 8, 16, 32,
+  Ilimitado e Automático inteligente, com ajuste por recursos e provedor,
   progresso, pausa/retomada, cancelamento por item ou total, repetição com backoff
   exponencial, retomada via `Range` quando o servidor suporta, prevenção de duplicatas.
-- **Background Android**: `ForegroundService` `dataSync` com notificações de progresso e
-  de conclusão; fila e biblioteca sobrevivem ao fechamento do app.
+- **Background Android**: serviço em primeiro plano `dataSync`, notificação com progresso
+  e ações, Wi‑Fi opcional e retomada da fila persistente respeitando os limites do Android.
 - **Integridade e segurança**: somente HTTPS, bloqueio de redirecionamentos para hosts
   privados/loopback/link-local em cada salto, limite de redirecionamentos, validação de
   tipo/assinatura mágica do áudio, tamanho, `Content-MD5` quando presente e SHA-256.
@@ -37,10 +40,8 @@ escuro, rosa `#ff5fc8`, ciano `#85f6ff`, marca vetorial e pixels caindo).
 - **Metadados**: MP3 recebe ID3v2.3 (título, artista, álbum, ano, faixa, ISRC e capa quando
   disponível) e a coleção de áudio do MediaStore recebe os campos de áudio. Os demais
   formatos preservam os bytes/tags originais.
-- **Interface**: SPA local única com Início, Fila, Biblioteca e Ajustes, mantendo o cartão,
-  as cores, o logo vetorial e a animação de pixels do NASUNA; inclui reconhecimento de
-  links, prévia com capa, seleção/candidatos, acessibilidade por teclado e movimento
-  reduzido.
+- **Interface**: Início, Downloads, Biblioteca, Ajustes e Sobre; prévia com seleção,
+  filtros, busca e compartilhamento local. Abertura de áudio pelo player do Android.
 
 ## Estrutura
 
@@ -52,15 +53,15 @@ escuro, rosa `#ff5fc8`, ciano `#85f6ff`, marca vetorial e pixels caindo).
   - `Http`, `HttpFileDownloader`, `UrlPolicy`, `AudioIdentifiers`, `FileNames`: rede,
     download retomável, integridade e sanitização.
   - `Json`, `Id3Tag`, `TrackMeta`: utilitários sem dependências externas.
-- `native/src/main/assets/index.html` — interface NASUNA 4.0.
+- `native/src/main/assets/index.html` — interface NASUNA 4.1.
 - `native/src/main/res/` — ícones/recursos originais e tema.
-- `native/src/test/java/` — testes JUnit 4 da lógica pura (31 testes).
+- `native/src/test/java/` — testes JUnit 4 da lógica Java e servidor de fixtures.
 - `native/build-local.sh` — build local (javac + d8 + aapt + zipalign + apksigner).
 - `.github/workflows/fila.yml` — CI: `testDebugUnitTest`, `lintDebug`, `assembleDebug`,
   verificação e upload do APK.
 - `docs/architecture.md`, `docs/RELATORIO-TESTES.md` — arquitetura e evidências técnicas.
 - `app/` — material legado da versão 3.1 mantido como referência histórica (não é usado
-  pelo build nativo 4.0).
+   pelo build nativo 4.1).
 
 ## Compilar e testar
 
@@ -71,7 +72,7 @@ escuro, rosa `#ff5fc8`, ciano `#85f6ff`, marca vetorial e pixels caindo).
 ```
 
 O script compila os fontes contra `android.jar`, executa os testes JUnit, empacota o DEX,
-compila recursos com `aapt`, assina e verifica o APK, gerando `NASUNA-4.0.apk` na raiz do
+compila recursos com `aapt`, assina e verifica o APK, gerando `NASUNA-4.1.apk` na raiz do
 repositório. Variáveis opcionais: `ANDROID_JAR`, `D8_JAR`, `APKSIGNER_JAR`, `JUNIT_JARS`,
 `APK_OUT`. A chave de desenvolvimento fica em `native/build/keystore/` (ignorada pelo git).
 
@@ -89,11 +90,11 @@ O APK de debug fica em `native/build/outputs/apk/debug/`. O workflow
 
 ## Instalação
 
-1. Baixe o artefato `NASUNA-4.0.apk` (build local) ou o APK de debug gerado pelo CI.
+1. Abra o `NASUNA-4.1.apk` gerado pelo build local.
 2. No Android 10+ (API 29+), permita a instalação de fontes desconhecidas para o app de
    arquivos/navegador e toque no APK.
-3. Como a assinatura é de desenvolvimento, se existir uma instalação anterior com outra
-   chave será necessário desinstalá-la antes.
+3. Para atualizar preservando a fila, use um APK com a mesma chave. Uma instalação
+   com outra assinatura não é compatível com atualização direta.
 4. Ao abrir, permita notificações (Android 13+) para ver o progresso/conclusão. O app não
    pede permissão de armazenamento: usa o MediaStore.
 

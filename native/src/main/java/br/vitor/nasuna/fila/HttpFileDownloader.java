@@ -27,6 +27,10 @@ public final class HttpFileDownloader {
         boolean isCancelled();
     }
 
+    interface RateLimitListener {
+        boolean defer(long delayMs);
+    }
+
     public static final class Result {
         public String extension = "";
         public String mimeType = "";
@@ -70,18 +74,30 @@ public final class HttpFileDownloader {
     private final boolean allowLocalTest;
     private final int maxRetries;
     private final long baseBackoffMs;
+    private final Http.ConnectionFactory connectionFactory;
 
     public HttpFileDownloader(boolean allowLocalTest, int maxRetries) {
         this(allowLocalTest, maxRetries, 1000L);
     }
 
     public HttpFileDownloader(boolean allowLocalTest, int maxRetries, long baseBackoffMs) {
+        this(allowLocalTest, maxRetries, baseBackoffMs, null);
+    }
+
+    HttpFileDownloader(boolean allowLocalTest, int maxRetries, long baseBackoffMs,
+                       Http.ConnectionFactory connectionFactory) {
         this.allowLocalTest = allowLocalTest;
         this.maxRetries = Math.max(0, maxRetries);
         this.baseBackoffMs = Math.max(1L, baseBackoffMs);
+        this.connectionFactory = connectionFactory;
     }
 
     public Result download(String url, File part, ProgressListener listener, CancelCheck cancel) throws IOException {
+        return download(url, part, listener, cancel, null);
+    }
+
+    Result download(String url, File part, ProgressListener listener, CancelCheck cancel,
+                    RateLimitListener rateLimit) throws IOException {
         if (url == null || part == null) throw new IOException("Parâmetros de download inválidos");
         File parent = part.getParentFile();
         if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.isDirectory()) {
@@ -98,6 +114,7 @@ public final class HttpFileDownloader {
                 throw e;
             } catch (HttpStatusException e) {
                 last = e;
+                if (e.status == 429 && rateLimit != null && rateLimit.defer(e.retryAfterMs)) throw e;
                 if (!shouldRetry(e.status) || attempt > maxRetries) {
                     if (e.status >= 400 && e.status < 500 && e.status != 408 && e.status != 429) deleteQuietly(part);
                     throw e;
@@ -116,7 +133,7 @@ public final class HttpFileDownloader {
             throws IOException {
         long existing = part.isFile() ? part.length() : 0;
         Map<String, String> headers = existing > 0 ? Http.headers("Range", "bytes=" + existing + "-") : null;
-        HttpURLConnection c = Http.open(url, headers, allowLocalTest);
+        HttpURLConnection c = Http.open(url, headers, allowLocalTest, connectionFactory);
         try {
             int code = c.getResponseCode();
             String contentType = c.getContentType();
@@ -222,14 +239,13 @@ public final class HttpFileDownloader {
     }
 
     private void sleepBeforeRetry(int attempt, long retryAfterMs, CancelCheck cancel) throws IOException {
-        long wait = retryAfterMs > 0 ? Math.min(30000L, retryAfterMs) : backoffMillis(attempt, baseBackoffMs);
-        long end = System.currentTimeMillis() + wait;
-        while (System.currentTimeMillis() < end) {
+        long wait = retryAfterMs >= 0 ? retryAfterMs : backoffMillis(attempt, baseBackoffMs);
+        while (wait > 0) {
             checkCancelled(cancel);
-            long left = end - System.currentTimeMillis();
-            if (left <= 0) break;
+            long interval = Math.min(200L, wait);
             try {
-                Thread.sleep(Math.min(200L, left));
+                Thread.sleep(interval);
+                wait -= interval;
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new CancelledException();

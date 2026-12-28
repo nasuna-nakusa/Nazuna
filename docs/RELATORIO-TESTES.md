@@ -1,5 +1,7 @@
 # NASUNA 4.0 — Relatório técnico de testes e verificação
 
+Para a edição atual, veja [NASUNA 4.1](NASUNA-4.1.md#verificação).
+
 Data: 2026-12-28
 Branch: `nasuna-fila-34`
 Commit base: `a1d4d9dc443e3065ca718844652dccb8b7d89772` (repositório original)

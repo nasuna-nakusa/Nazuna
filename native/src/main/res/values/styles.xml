@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Nasuna" parent="@android:style/Theme.Material.NoActionBar">
+    <style name="Theme.Nasuna.Base" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/nasuna_bg</item>
         <item name="android:statusBarColor">@color/nasuna_bg</item>
         <item name="android:navigationBarColor">@color/nasuna_bg</item>
@@ -8,4 +8,5 @@
         <item name="android:colorAccent">@color/nasuna_rosa</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+    <style name="Theme.Nasuna" parent="Theme.Nasuna.Base"/>
 </resources>

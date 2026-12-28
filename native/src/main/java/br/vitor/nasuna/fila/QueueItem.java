@@ -8,6 +8,7 @@ public final class QueueItem {
     public long id;
     public String url = "";
     public String inputUrl = "";
+    public String playlist = "";
     public String title = "";
     public String artist = "";
     public String album = "";
@@ -39,6 +40,7 @@ public final class QueueItem {
         m.put("id", id);
         m.put("url", url);
         m.put("inputUrl", inputUrl);
+        m.put("playlist", playlist);
         m.put("title", title);
         m.put("artist", artist);
         m.put("album", album);
@@ -73,6 +75,7 @@ public final class QueueItem {
         q.id = Json.asLong(m, "id", 0);
         q.url = Json.asString(m, "url", "");
         q.inputUrl = Json.asString(m, "inputUrl", "");
+        q.playlist = Json.asString(m, "playlist", "");
         q.title = Json.asString(m, "title", "");
         q.artist = Json.asString(m, "artist", "");
         q.album = Json.asString(m, "album", "");

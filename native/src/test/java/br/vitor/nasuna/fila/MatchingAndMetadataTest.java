@@ -41,6 +41,21 @@ public class MatchingAndMetadataTest {
         assertTrue(r.ranked.get(0).confidence < 0.75);
     }
 
+    @Test public void pitchEditInFileNameIsNotAnOriginalMatch() {
+        TrackMeta target = meta("Canção", "Artista", 200000, "");
+        AudioSourceResolver.Candidate edit = cand("Canção", "Artista", 200000, "",
+                "https://archive.org/download/item/Cancao%20(High%20Pitch%20Version).mp3");
+        AudioSourceResolver.MatchResult match = AudioSourceResolver.resolve(target, Collections.singletonList(edit));
+        assertFalse(match.confident);
+        assertEquals("pitch", edit.versionTag);
+    }
+
+    @Test public void archiveRequiresAnExplicitRecognizedLicenseForSpotifyMatching() {
+        assertTrue(ArchiveSource.hasOpenLicense("{\"metadata\":{\"licenseurl\":\"https://creativecommons.org/licenses/by/4.0/\"}}"));
+        assertFalse(ArchiveSource.hasOpenLicense("{\"metadata\":{}}"));
+        assertFalse(ArchiveSource.hasOpenLicense("{\"metadata\":{\"licenseurl\":\"https://example.org/creativecommons.org/licenses/by/4.0/\"}}"));
+    }
+
     @Test public void ambiguousCandidatesBlockAutoDownload() {
         TrackMeta t = meta("Song Name", "Artist", 200000, "");
         List<AudioSourceResolver.Candidate> list = Arrays.asList(

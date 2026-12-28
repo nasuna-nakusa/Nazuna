@@ -21,6 +21,132 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.Assert.*;
 
 public class DownloadCoreTest {
+    @Test public void adaptiveSlotsReactToDeviceAndProvider() {
+        ConcurrencyPolicy policy = new ConcurrencyPolicy();
+        int high = policy.slots("unlimited", 8, 1024, 4096, 100_000, false, false, 0, 1000);
+        assertTrue(high > 4);
+        assertTrue(policy.slots("unlimited", 8, 1024, 4096, 100_000, false, true, 3, 1000) < high);
+        assertEquals(0, policy.slots("32", 8, 1024, 10, 100_000, false, false, 0, 1000));
+        assertEquals(32, policy.slots("32", 8, 1024, 4096, 100_000, false, false, 0, 1000));
+        assertTrue(policy.slots("auto", 8, 1024, 4096, 100_000, false, false, 0, 1000) < high);
+        policy.rateLimited("archive.org", 4000, 1000);
+        assertFalse(policy.canStart("archive.org", 4999));
+        assertTrue(policy.canStart("example.org", 1100));
+        assertTrue(policy.canStart("archive.org", 5000));
+        assertTrue(policy.slots("unlimited", 8, 1024, 4096, 100_000, false, false, 0, 5000) < high);
+    }
+
+    @Test public void downloadsEightLocalFixturesConcurrentlyAndIsolatesFailure() throws Exception {
+        java.util.concurrent.ExecutorService serverWorkers = java.util.concurrent.Executors.newCachedThreadPool();
+        java.util.concurrent.ExecutorService downloads = java.util.concurrent.Executors.newCachedThreadPool();
+        java.util.concurrent.CountDownLatch arrived = new java.util.concurrent.CountDownLatch(8);
+        byte[] fixture = mp3(4096);
+        server.stop(0);
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.setExecutor(serverWorkers);
+        server.createContext("/fixture", exchange -> {
+            arrived.countDown();
+            try {
+                if (!arrived.await(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                    exchange.sendResponseHeaders(503, -1);
+                } else if (exchange.getRequestURI().getPath().endsWith("bad.mp3")) {
+                    exchange.sendResponseHeaders(404, -1);
+                } else {
+                    exchange.getResponseHeaders().set("Content-Type", "audio/mpeg");
+                    exchange.sendResponseHeaders(200, fixture.length);
+                    exchange.getResponseBody().write(fixture);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                exchange.close();
+            }
+        });
+        server.start();
+        int fixturePort = server.getAddress().getPort();
+        java.util.List<java.util.concurrent.Future<Long>> results = new java.util.ArrayList<>();
+        java.util.List<File> files = new java.util.ArrayList<>();
+        try {
+            for (int i = 0; i < 8; i++) {
+                File part = temp("nasuna-parallel");
+                files.add(part);
+                String name = i == 7 ? "bad.mp3" : i + ".mp3";
+                results.add(downloads.submit(() -> {
+                    try {
+                        return new HttpFileDownloader(true, 0).download(
+                                "http://127.0.0.1:" + fixturePort + "/fixture/" + name, part, null, null).bytes;
+                    } catch (HttpFileDownloader.HttpStatusException e) {
+                        return -(long) e.status;
+                    }
+                }));
+            }
+            for (int i = 0; i < 8; i++) {
+                assertEquals(i == 7 ? -404L : fixture.length, results.get(i).get(10, java.util.concurrent.TimeUnit.SECONDS).longValue());
+            }
+            assertEquals(0, arrived.getCount());
+        } finally {
+            downloads.shutdownNow();
+            serverWorkers.shutdownNow();
+            for (File file : files) file.delete();
+        }
+    }
+
+    @Test public void retriesRateLimitedTransferAndNotifiesPolicy() throws Exception {
+        AtomicInteger requests = new AtomicInteger();
+        byte[] fixture = mp3(4096);
+        server.createContext("/limited.mp3", exchange -> {
+            try {
+                if (requests.incrementAndGet() == 1) {
+                    exchange.getResponseHeaders().set("Retry-After", "0");
+                    exchange.sendResponseHeaders(429, -1);
+                } else {
+                    exchange.getResponseHeaders().set("Content-Type", "audio/mpeg");
+                    exchange.sendResponseHeaders(200, fixture.length);
+                    exchange.getResponseBody().write(fixture);
+                }
+            } finally {
+                exchange.close();
+            }
+        });
+        File part = temp("nasuna-429");
+        java.util.List<Long> cooldowns = new java.util.ArrayList<>();
+        try {
+            HttpFileDownloader.Result result = new HttpFileDownloader(true, 1)
+                    .download("http://127.0.0.1:" + port + "/limited.mp3", part, null, null, delay -> {
+                        cooldowns.add(delay);
+                        return false;
+                    });
+            assertEquals(fixture.length, result.bytes);
+            assertEquals(java.util.Collections.singletonList(0L), cooldowns);
+            assertEquals(2, requests.get());
+        } finally {
+            part.delete();
+        }
+    }
+
+    @Test public void defersRateLimitedTransferWithoutHoldingWorkerForRetryAfter() throws Exception {
+        AtomicInteger requests = new AtomicInteger();
+        server.createContext("/cooldown.mp3", exchange -> {
+            requests.incrementAndGet();
+            exchange.getResponseHeaders().set("Retry-After", "3600");
+            exchange.sendResponseHeaders(429, -1);
+            exchange.close();
+        });
+        File part = temp("nasuna-defer");
+        try {
+            try {
+                new HttpFileDownloader(true, 3).download(
+                        "http://127.0.0.1:" + port + "/cooldown.mp3", part, null, null, delay -> true);
+                fail("O coordenador deveria receber o 429 para liberar a vaga");
+            } catch (HttpFileDownloader.HttpStatusException e) {
+                assertEquals(429, e.status);
+                assertEquals(3600000L, e.retryAfterMs);
+            }
+            assertEquals(1, requests.get());
+        } finally {
+            part.delete();
+        }
+    }
     private HttpServer server;
     private int port;
 

@@ -1,6 +1,7 @@
 package br.vitor.nasuna.fila;
 
 import android.app.Notification;
+import android.app.ActivityManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -14,11 +15,18 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.database.Cursor;
-import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.os.IBinder;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.BatteryManager;
+import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 
 import java.io.File;
@@ -26,6 +34,9 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.Proxy;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -35,9 +46,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Serviço em primeiro plano da fila NASUNA: downloads concorrentes configuráveis,
@@ -46,6 +54,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class Fila extends Service {
     public static final String ACTION_PROCESS = "process";
     public static final String ACTION_PAUSE = "pause";
+    public static final String ACTION_RESUME = "resume";
     public static final String ACTION_CANCEL_ALL = "cancel_all";
     private static final String CHANNEL_PROGRESS = "fila";
     private static final String CHANNEL_DONE = "nasuna_concluidos";
@@ -56,14 +65,20 @@ public class Fila extends Service {
     public static volatile boolean busy;
     private static boolean restartRequested;
     private static volatile String lastMessage = "Pronto";
-    private static final ConcurrentHashMap<Long, Future<?>> futures = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Long, long[]> progress = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Long, Thread> workers = new ConcurrentHashMap<>();
+    private static volatile long speed;
+    private final ConcurrencyPolicy policy = new ConcurrencyPolicy();
+    private volatile boolean waitingForNetwork;
+    private volatile boolean waitingForStorage;
 
     private ExecutorService pool;
     private Thread coordinator;
     private volatile boolean stopWorkers;
+    private volatile boolean paused;
     private NotificationManager nm;
-    private long lastPersistAt;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private int latestStartId;
     private long lastNotifyAt;
 
     public IBinder onBind(Intent intent) {
@@ -79,20 +94,16 @@ public class Fila extends Service {
     }
 
     public static void cancelFuture(long id) {
-        Future<?> f = futures.remove(id);
-        if (f != null) f.cancel(true);
+        Thread worker = workers.get(id);
+        if (worker != null) worker.interrupt();
     }
 
     public static int activeCount() {
-        return futures.size();
+        return workers.size();
     }
 
     private static void cancelAllFutures() {
-        for (Map.Entry<Long, Future<?>> e : new ArrayList<>(futures.entrySet())) {
-            Future<?> f = e.getValue();
-            if (f != null) f.cancel(true);
-            futures.remove(e.getKey(), f);
-        }
+        for (Thread worker : workers.values()) worker.interrupt();
     }
 
     public static Map<String, Object> snapshot(Context context) {
@@ -100,7 +111,14 @@ public class Fila extends Service {
         List<QueueItem> queue = QueueStore.queue(context);
         List<Object> qMaps = new ArrayList<>();
         int active = 0, pending = 0, done = 0, failed = 0;
+        long storage = 0;
         for (QueueItem q : queue) {
+            long[] live = progress.get(q.id);
+            if (live != null && "downloading".equals(q.status)) {
+                q.bytes = live[0];
+                q.total = live[1];
+                q.progress = q.total > 0 ? (int) Math.min(100, q.bytes * 100.0 / q.total) : 0;
+            }
             qMaps.add(q.toMap());
             if ("downloading".equals(q.status)) active++;
             else if ("pending".equals(q.status) || "queued".equals(q.status)) pending++;
@@ -108,7 +126,10 @@ public class Fila extends Service {
             else if ("failed".equals(q.status)) failed++;
         }
         List<Object> libMaps = new ArrayList<>();
-        for (QueueItem q : QueueStore.library(context)) libMaps.add(q.toMap());
+        for (QueueItem q : QueueStore.library(context)) {
+            libMaps.add(q.toMap());
+            storage += q.bytes;
+        }
         out.put("queue", qMaps);
         out.put("library", libMaps);
         out.put("settings", QueueStore.settings(context));
@@ -117,6 +138,9 @@ public class Fila extends Service {
         out.put("pending", pending);
         out.put("done", done);
         out.put("failed", failed);
+        out.put("duplicates", QueueStore.duplicateCount(context));
+        out.put("storage", storage);
+        out.put("speed", speed);
         out.put("message", lastMessage);
         return out;
     }
@@ -148,17 +172,28 @@ public class Fila extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private Notification buildProgressNote(String text, int percent, boolean indeterminate) {
+    private Notification buildProgressNote(String title, String text, int percent, boolean indeterminate) {
         Notification.Builder b = new Notification.Builder(this, CHANNEL_PROGRESS)
                 .setSmallIcon(android.R.drawable.stat_sys_download)
-                .setContentTitle("NASUNA")
+                .setContentTitle(title)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setContentText(text)
                 .setContentIntent(openAppIntent())
                 .setOnlyAlertOnce(true)
                 .setOngoing(true)
                 .setCategory(Notification.CATEGORY_PROGRESS)
                 .setProgress(100, Math.max(0, Math.min(100, percent)), indeterminate);
+        boolean paused = QueueStore.isPaused(this);
+        b.addAction(new Notification.Action.Builder(null, paused ? "Retomar" : "Pausar",
+                serviceAction(paused ? ACTION_RESUME : ACTION_PAUSE, 1)).build());
+        b.addAction(new Notification.Action.Builder(null, "Cancelar", serviceAction(ACTION_CANCEL_ALL, 2)).build());
         return b.build();
+    }
+
+    private PendingIntent serviceAction(String action, int code) {
+        Intent intent = new Intent(this, Fila.class).setAction(action);
+        return PendingIntent.getForegroundService(this, code, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     private void startForegroundSafely(Notification n) {
@@ -168,14 +203,18 @@ public class Fila extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        latestStartId = startId;
         String action = intent == null ? ACTION_PROCESS : intent.getAction();
-        startForegroundSafely(buildProgressNote("Preparando fila…", 0, true));
+        if (ACTION_RESUME.equals(action)) QueueStore.saveSettings(this, Json.map("paused", false));
+        if (ACTION_PAUSE.equals(action)) QueueStore.saveSettings(this, Json.map("paused", true));
+        paused = QueueStore.isPaused(this);
+        startForegroundSafely(buildProgressNote("NASUNA", "Preparando fila…", 0, true));
         if (ACTION_PAUSE.equals(action)) {
-            QueueStore.saveSettings(this, Json.map("paused", true));
+            cancelAllFutures();
             lastMessage = "Fila pausada";
             updateSummaryNotification();
             if (!busy) finishForegroundIfIdle();
-            return START_NOT_STICKY;
+            return START_STICKY;
         }
         if (ACTION_CANCEL_ALL.equals(action)) {
             int n = QueueStore.cancelAll(this);
@@ -186,13 +225,12 @@ public class Fila extends Service {
             return START_NOT_STICKY;
         }
         startProcessing();
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
 
     private void finishForegroundIfIdle() {
-        if (!busy) {
+        if (!busy && !stopWorkers && stopSelfResult(latestStartId)) {
             stopForeground(STOP_FOREGROUND_REMOVE);
-            stopSelf();
         }
     }
 
@@ -213,29 +251,41 @@ public class Fila extends Service {
     private void runQueue() {
         boolean restart = false;
         try {
-            if (QueueStore.isPaused(this)) {
-                lastMessage = "Fila pausada";
-                return;
-            }
             QueueStore.resetInterrupted(this);
-            int concurrency = Json.asInt(QueueStore.settings(this).get("concurrency"), 2);
-            concurrency = Math.max(1, Math.min(4, concurrency));
-            final AtomicInteger active = new AtomicInteger();
-            pool = Executors.newFixedThreadPool(concurrency, r -> {
+            final java.util.concurrent.atomic.AtomicInteger active = new java.util.concurrent.atomic.AtomicInteger();
+            pool = Executors.newCachedThreadPool(r -> {
                 Thread t = new Thread(r, "nasuna-download");
                 t.setDaemon(false);
                 return t;
             });
+            long nextSample = 0;
+            int concurrency = 0;
             while (!stopWorkers) {
-                if (QueueStore.isPaused(this)) break;
-                if (active.get() >= concurrency) {
-                    Thread.sleep(150);
-                    continue;
+                long now = SystemClock.elapsedRealtime();
+                Map<String, Object> settings = QueueStore.settings(this);
+                if (now >= nextSample) {
+                    concurrency = sampleSlots(settings, now);
+                    nextSample = now + 700;
                 }
-                QueueItem next = nextPending();
-                if (next == null) {
-                    if (active.get() == 0) break;
-                    Thread.sleep(150);
+                List<QueueItem> queue = QueueStore.queue(this);
+                boolean pending = false;
+                QueueItem next = null;
+                for (QueueItem q : queue) {
+                    if (!"pending".equals(q.status)) continue;
+                    pending = true;
+                    if (!workers.containsKey(q.id) && policy.canStart(host(q.url), now)) {
+                        next = q;
+                        break;
+                    }
+                }
+                if (!pending && active.get() == 0) break;
+                if (paused || concurrency == 0 || active.get() >= concurrency || next == null) {
+                    if (paused) lastMessage = "Fila pausada";
+                    else if (waitingForNetwork) lastMessage = "Aguardando " + (Json.asBoolean(settings, "wifiOnly", false) ? "Wi-Fi" : "conexão");
+                    else if (waitingForStorage) lastMessage = "Pouco espaço livre; aguardando armazenamento";
+                    else if (pending && next == null) lastMessage = "Aguardando intervalo solicitado pelo provedor";
+                    updateSummaryNotification();
+                    Thread.sleep(350);
                     continue;
                 }
                 if (!QueueStore.markDownloading(this, next.id)) continue;
@@ -244,23 +294,18 @@ public class Fila extends Service {
                 if (refreshed == null) continue;
                 active.incrementAndGet();
                 progress.put(id, new long[]{0, 0});
-                // FutureTask.done() roda também quando a tarefa é cancelada antes de começar,
-                // garantindo que o contador de vagas nunca fique preso.
-                FutureTask<Void> task = new FutureTask<Void>(() -> {
-                    processItem(refreshed);
-                    return null;
-                }) {
-                    @Override
-                    protected void done() {
-                        active.decrementAndGet();
-                        futures.remove(id);
+                lastMessage = "Baixando faixas";
+                pool.execute(() -> {
+                    workers.put(id, Thread.currentThread());
+                    try {
+                        processItem(refreshed);
+                    } finally {
                         progress.remove(id);
+                        workers.remove(id);
+                        active.decrementAndGet();
                         updateSummaryNotification();
                     }
-                };
-                futures.put(id, task);
-                pool.execute(task);
-                updateSummaryNotification();
+                });
             }
             if (pool != null) {
                 pool.shutdown();
@@ -283,21 +328,53 @@ public class Fila extends Service {
                 busy = false;
                 restart = restartRequested;
                 restartRequested = false;
-            }
-            if (restart && !stopWorkers) {
-                startProcessing();
-            } else {
-                stopForeground(STOP_FOREGROUND_REMOVE);
-                stopSelf();
+                if (restart && !stopWorkers) {
+                    startProcessing();
+                } else {
+                    speed = 0;
+                    main.post(this::finishForegroundIfIdle);
+                }
             }
         }
     }
 
-    private QueueItem nextPending() {
-        for (QueueItem q : QueueStore.queue(this)) {
-            if ("pending".equals(q.status)) return q;
+    private int sampleSlots(Map<String, Object> settings, long now) {
+        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+        NetworkCapabilities network = cm.getNetworkCapabilities(cm.getActiveNetwork());
+        boolean wifiOnly = Json.asBoolean(settings, "wifiOnly", false);
+        waitingForNetwork = network == null || !network.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                || (wifiOnly && !network.hasTransport(NetworkCapabilities.TRANSPORT_WIFI));
+        long disk = Math.min(getFilesDir().getUsableSpace(), Environment.getExternalStorageDirectory().getUsableSpace()) >> 20;
+        waitingForStorage = disk < 64;
+        if (waitingForNetwork || waitingForStorage) return 0;
+        ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+        getSystemService(ActivityManager.class).getMemoryInfo(memory);
+        PowerManager power = getSystemService(PowerManager.class);
+        BatteryManager battery = getSystemService(BatteryManager.class);
+        int charge = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+        boolean saver = power.isPowerSaveMode() || Json.asBoolean(settings, "batterySaver", false)
+                || (charge >= 0 && charge <= 15 && !battery.isCharging());
+        return policy.slots(Json.asString(settings, "concurrencyMode", "2"), Runtime.getRuntime().availableProcessors(),
+                memory.lowMemory ? 0 : memory.availMem >> 20, disk, network.getLinkDownstreamBandwidthKbps(),
+                !network.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+                saver, power.getCurrentThermalStatus(), now);
+    }
+
+    private static String host(String url) {
+        return Uri.parse(url).getHost();
+    }
+
+    private HttpURLConnection openDownloadConnection(URL url) throws IOException {
+        if (!Json.asBoolean(QueueStore.settings(this), "wifiOnly", false)) {
+            return (HttpURLConnection) url.openConnection(Proxy.NO_PROXY);
         }
-        return null;
+        ConnectivityManager connectivity = getSystemService(ConnectivityManager.class);
+        Network network = connectivity.getActiveNetwork();
+        NetworkCapabilities caps = connectivity.getNetworkCapabilities(network);
+        if (caps == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+            throw new HttpFileDownloader.CancelledException();
+        }
+        return (HttpURLConnection) network.openConnection(url, Proxy.NO_PROXY);
     }
 
     private String summarizeRun() {
@@ -323,13 +400,21 @@ public class Fila extends Service {
         boolean embeds = Json.asBoolean(QueueStore.settings(this).get("embedTags"), true);
         boolean downloaded = false;
         try {
-            HttpFileDownloader downloader = new HttpFileDownloader(false, 3, 1000L);
+            if (QueueStore.isCancelRequested(this, id)) {
+                QueueStore.deletePart(this, id);
+                return;
+            }
+            HttpFileDownloader downloader = new HttpFileDownloader(false, 3, 1000L, this::openDownloadConnection);
             HttpFileDownloader.Result result = downloader.download(
                     item.url,
                     part,
                     (bytes, total, attempt) -> onProgress(id, bytes, total),
-                    () -> stopWorkers || Thread.currentThread().isInterrupted()
-                            || QueueStore.isCancelRequested(this, id)
+                    () -> stopWorkers || waitingForNetwork || waitingForStorage
+                            || Thread.currentThread().isInterrupted() || paused,
+                    delay -> {
+                        policy.rateLimited(host(item.url), delay, SystemClock.elapsedRealtime());
+                        return true;
+                    }
             );
             downloaded = true;
             QueueItem current = QueueStore.find(this, id);
@@ -351,9 +436,11 @@ public class Fila extends Service {
             if (embeds && "mp3".equals(result.extension)) {
                 embedMetadata(current, part);
             }
-            String unique = uniqueFileName(current.dest, base, result.extension);
-            current.fileName = unique;
-            Saved saved = saveToDestination(current, part, unique, result.extension, result.mimeType);
+            Saved saved;
+            synchronized (finalizationLock) {
+                current.fileName = uniqueFileName(current.dest, base, result.extension);
+                saved = saveToDestination(current, part, current.fileName, result.extension, result.mimeType);
+            }
             current.savedUri = saved.uri;
             current.mimeType = saved.mimeType;
             boolean marked = QueueStore.markDone(this, current);
@@ -366,34 +453,45 @@ public class Fila extends Service {
             QueueStore.deletePart(this, id);
             notifyCompleted(current);
         } catch (HttpFileDownloader.CancelledException e) {
-            if (stopWorkers && !QueueStore.isCancelRequested(this, id)) {
-                // Serviço encerrado pelo sistema/tempo limite: mantém o .part e devolve à fila.
-                QueueStore.markPending(this, id, "Interrompido pelo sistema; retomada disponível");
+            restoreOrDiscard(id);
+        } catch (HttpFileDownloader.HttpStatusException e) {
+            if (e.status == 429 && item.attempt < 4 && !QueueStore.isCancelRequested(this, id)) {
+                QueueStore.markPending(this, id, "Aguardando o intervalo solicitado pelo provedor");
             } else {
-                QueueStore.markFailedOrCancelled(this, id, "cancelled", "Cancelado pelo usuário");
+                QueueStore.markFailedOrCancelled(this, id, "failed", friendlyDownloadError(e));
+                if (QueueStore.isCancelRequested(this, id)) QueueStore.deletePart(this, id);
             }
         } catch (IOException e) {
             // Se o download já terminou (ex.: falha ao salvar/gravar tag), o .part pode estar
             // modificado e não serve mais para retomada por Range: descarta para recomeçar limpo.
             if (downloaded) QueueStore.deletePart(this, id);
-            QueueStore.markFailedOrCancelled(this, id, "failed", friendlyDownloadError(e));
+            if (!downloaded && (waitingForNetwork || waitingForStorage || stopWorkers || QueueStore.isPaused(this))) {
+                restoreOrDiscard(id);
+            } else QueueStore.markFailedOrCancelled(this, id, "failed", friendlyDownloadError(e));
         } catch (Exception e) {
             if (downloaded) QueueStore.deletePart(this, id);
             QueueStore.markFailedOrCancelled(this, id, "failed", "Falha inesperada: " + safeMessage(e));
         }
     }
 
+    private final Object finalizationLock = new Object();
+
+    private void restoreOrDiscard(long id) {
+        if (QueueStore.isCancelRequested(this, id)) QueueStore.deletePart(this, id);
+        else QueueStore.markPending(this, id, "Transferência interrompida; retomada disponível");
+    }
+
     private void onProgress(long id, long bytes, long total) {
-        progress.put(id, new long[]{bytes, total});
-        long now = System.currentTimeMillis();
-        if (now - lastPersistAt >= 400 || (total > 0 && bytes >= total)) {
-            lastPersistAt = now;
-            QueueStore.updateProgress(this, id, bytes, total);
+        long now = SystemClock.elapsedRealtime();
+        long[] previous = progress.get(id);
+        long rate = 0;
+        if (previous != null && previous.length >= 4) {
+            long elapsed = now - previous[2];
+            if (elapsed < 350 && (total <= 0 || bytes < total)) return;
+            if (elapsed > 0 && bytes >= previous[0]) rate = (bytes - previous[0]) * 1000 / elapsed;
         }
-        if (now - lastNotifyAt >= 700) {
-            lastNotifyAt = now;
-            updateSummaryNotification();
-        }
+        progress.put(id, new long[]{bytes, total, now, rate});
+        updateSummaryNotification();
     }
 
     private void embedMetadata(QueueItem item, File part) {
@@ -401,7 +499,7 @@ public class Fila extends Service {
         String coverMime = "image/jpeg";
         if (item.coverUrl != null && item.coverUrl.startsWith("https://")) {
             try {
-                Http.Response res = Http.get(item.coverUrl, 400 * 1024, false);
+                Http.Response res = Http.getWithHeaders(item.coverUrl, null, 400 * 1024, false, this::openDownloadConnection);
                 if (res.body.length > 0) {
                     cover = res.body;
                     String ct = res.contentType;
@@ -545,7 +643,8 @@ public class Fila extends Service {
     @SuppressLint("MissingPermission")
     private void notifyCompleted(QueueItem item) {
         lastMessage = "Download concluído: " + QueueStore.displayName(item);
-        if (nm == null || !canPostNotifications()) return;
+        if (nm == null || !canPostNotifications() || !item.playlist.isEmpty()
+                || Json.asBoolean(QueueStore.settings(this), "quiet", false)) return;
         Notification.Builder b = new Notification.Builder(this, CHANNEL_DONE)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentTitle("Download concluído")
@@ -559,12 +658,24 @@ public class Fila extends Service {
     }
 
     @SuppressLint("MissingPermission")
-    private void updateSummaryNotification() {
-        if (nm == null || !busy || !canPostNotifications()) return;
+    private synchronized void updateSummaryNotification() {
+        long now = SystemClock.elapsedRealtime();
+        if (!busy || now - lastNotifyAt < 700) return;
+        lastNotifyAt = now;
         List<QueueItem> items = QueueStore.queue(this);
-        int done = 0, failed = 0, waiting = 0, active = 0, total = 0;
-        long sumBytes = 0, sumTotal = 0;
+        String playlist = "";
         for (QueueItem q : items) {
+            if (q.isActive() && !q.playlist.isEmpty()) {
+                playlist = q.playlist;
+                break;
+            }
+        }
+        int done = 0, failed = 0, waiting = 0, active = 0, total = 0;
+        double completed = 0;
+        long remaining = 0;
+        long transferRate = 0;
+        for (QueueItem q : items) {
+            if (!playlist.isEmpty() && !playlist.equals(q.playlist)) continue;
             boolean counted = "done".equals(q.status) || "downloading".equals(q.status)
                     || "pending".equals(q.status) || "failed".equals(q.status) || "cancelled".equals(q.status);
             if (!counted) continue;
@@ -573,22 +684,25 @@ public class Fila extends Service {
             else if ("failed".equals(q.status)) failed++;
             else if ("downloading".equals(q.status)) active++;
             else if ("pending".equals(q.status)) waiting++;
-            if ("done".equals(q.status)) { sumBytes += 1; sumTotal += 1; }
+            if ("done".equals(q.status) || "failed".equals(q.status) || "cancelled".equals(q.status)) completed++;
             else {
                 long[] pr = progress.get(q.id);
                 if (pr != null && pr[1] > 0) {
-                    sumBytes += pr[0];
-                    sumTotal += pr[1];
-                } else if (q.total > 0) {
-                    sumBytes += Math.min(q.bytes, q.total);
-                    sumTotal += q.total;
+                    completed += Math.min(1, (double) pr[0] / pr[1]);
+                    remaining += Math.max(0, pr[1] - pr[0]);
                 }
+                if (pr != null && pr.length >= 4 && now - pr[2] < 3000) transferRate += pr[3];
             }
         }
-        int percent = sumTotal > 0 ? (int) Math.min(100L, sumBytes * 100L / sumTotal) : 0;
-        String msg = "Baixando: " + active + " ativo(s) · " + waiting + " na fila · " + done + " concluído(s)"
+        speed = transferRate;
+        if (nm == null || !canPostNotifications()) return;
+        int percent = total > 0 ? (int) (100 * completed / total) : 0;
+        String msg = done + "/" + total + " concluídos · " + active + " ativos · " + waiting + " na fila"
                 + (failed > 0 ? " · " + failed + " falha(s)" : "");
-        Notification n = buildProgressNote(msg, percent, active > 0 && sumTotal == 0);
+        if (transferRate > 0) msg += " · " + (transferRate / 1024) + " KiB/s";
+        if (transferRate > 0 && remaining > 0 && waiting == 0) msg += " · ~" + (remaining / transferRate) + " s";
+        if (QueueStore.isPaused(this) || waitingForNetwork || waitingForStorage) msg += " · " + lastMessage;
+        Notification n = buildProgressNote(playlist.isEmpty() ? "NASUNA" : playlist, msg, percent, false);
         try {
             nm.notify(NOTIF_ID, n);
         } catch (SecurityException ignored) {}

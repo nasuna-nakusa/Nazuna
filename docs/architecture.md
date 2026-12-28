@@ -1,5 +1,8 @@
 # NASUNA 4.0 — Arquitetura
 
+Documento da versão 4.0. Veja as mudanças de arquitetura em
+[NASUNA 4.1](NASUNA-4.1.md#como-funciona).
+
 ## Visão geral
 
 O NASUNA 4.0 evolui o projeto Android Java existente (`br.vitor.nasuna.fila`, `minSdk 29`,

@@ -8,6 +8,17 @@ import java.util.Map;
 
 /** Interpreta respostas da API pública do Internet Archive. */
 public final class ArchiveSource {
+    static boolean hasOpenLicense(String json) {
+        Object license = Json.asMap(Json.asMap(Json.parse(json)), "metadata").get("licenseurl");
+        List<?> licenses = license instanceof List ? (List<?>) license : java.util.Collections.singletonList(license);
+        for (Object value : licenses) {
+            String url = Json.asString(value, "").trim().toLowerCase(java.util.Locale.ROOT);
+            if (url.matches("https?://creativecommons\\.org/(?:publicdomain/(?:mark|zero)/1\\.0|licenses/(?:by|by-sa|by-nc|by-nc-sa)/[1-4]\\.0)/?")) {
+                return true;
+            }
+        }
+        return false;
+    }
     public static final class Item {
         public String identifier = "";
         public String title = "";

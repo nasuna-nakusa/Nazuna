@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Nasuna" parent="Theme.Nasuna.Base">
+        <item name="android:windowSplashScreenBackground">@color/nasuna_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/icone_foreground</item>
+    </style>
+</resources>

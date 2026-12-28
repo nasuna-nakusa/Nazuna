@@ -17,6 +17,9 @@ import java.util.Map;
  * bloqueio de destinos privados/loopback em todos os saltos.
  */
 public final class Http {
+    interface ConnectionFactory {
+        HttpURLConnection open(URL url) throws IOException;
+    }
     public static final int MAX_REDIRECTS = 5;
     public static final int CONNECT_TIMEOUT_MS = 12000;
     public static final int READ_TIMEOUT_MS = 20000;
@@ -52,11 +55,17 @@ public final class Http {
     /** Abre uma conexão após validar a URL e cada salto de redirecionamento. */
     public static HttpURLConnection open(String url, Map<String, String> headers, boolean allowLocalTest)
             throws IOException {
+        return open(url, headers, allowLocalTest, null);
+    }
+
+    static HttpURLConnection open(String url, Map<String, String> headers, boolean allowLocalTest,
+                                  ConnectionFactory factory) throws IOException {
         String current = url;
         for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
             validateUrl(current, allowLocalTest);
             URL target = new URL(current);
-            HttpURLConnection c = (HttpURLConnection) target.openConnection(Proxy.NO_PROXY);
+            HttpURLConnection c = factory == null ? (HttpURLConnection) target.openConnection(Proxy.NO_PROXY)
+                    : factory.open(target);
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(CONNECT_TIMEOUT_MS);
             c.setReadTimeout(READ_TIMEOUT_MS);
@@ -80,7 +89,14 @@ public final class Http {
                 c.disconnect();
                 if (location == null || location.trim().isEmpty()) throw new IOException("Redirecionamento sem destino");
                 if (hop == MAX_REDIRECTS) throw new IOException("Muitos redirecionamentos");
-                current = new URL(target, location).toString();
+                URL destination = new URL(target, location);
+                if (headers != null && headers.containsKey("Authorization")
+                        && (!target.getHost().equalsIgnoreCase(destination.getHost())
+                        || target.getPort() != destination.getPort()
+                        || !target.getProtocol().equals(destination.getProtocol()))) {
+                    throw new IOException("Redirecionamento autenticado para outra origem");
+                }
+                current = destination.toString();
                 continue;
             }
             return c;
@@ -126,11 +142,19 @@ public final class Http {
 
     public static Response getWithHeaders(String url, Map<String, String> headers, int maxBytes,
                                           boolean allowLocalTest) throws IOException {
+        return getWithHeaders(url, headers, maxBytes, allowLocalTest, null);
+    }
+
+    static Response getWithHeaders(String url, Map<String, String> headers, int maxBytes,
+                                  boolean allowLocalTest, ConnectionFactory factory) throws IOException {
         if (maxBytes <= 0 || maxBytes > MAX_METADATA_BYTES) maxBytes = MAX_METADATA_BYTES;
-        HttpURLConnection c = open(url, headers, allowLocalTest);
+        HttpURLConnection c = open(url, headers, allowLocalTest, factory);
         try {
             int code = c.getResponseCode();
-            if (code != HttpURLConnection.HTTP_OK) throw new IOException("HTTP " + code);
+            if (code != HttpURLConnection.HTTP_OK) {
+                throw new HttpFileDownloader.HttpStatusException(code,
+                        HttpFileDownloader.retryAfterMillis(c.getHeaderField("Retry-After")));
+            }
             String type = c.getContentType();
             if (isClearlyNotMetadata(type)) throw new IOException("Tipo de resposta inesperado: " + type);
             long declared = c.getContentLengthLong();

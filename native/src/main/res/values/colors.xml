@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="nasuna_bg">#0B0636</color>
-    <color name="nasuna_rosa">#FF5FC8</color>
-    <color name="nasuna_ciano">#85F6FF</color>
+    <color name="nasuna_bg">#080910</color>
+    <color name="nasuna_rosa">#EC4899</color>
+    <color name="nasuna_ciano">#818CF8</color>
 </resources>

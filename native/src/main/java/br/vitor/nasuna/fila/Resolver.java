@@ -7,7 +7,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -19,7 +18,6 @@ import java.util.concurrent.TimeUnit;
  * correspondência Spotify -> Internet Archive produzem downloads reais.
  */
 public final class Resolver {
-    public static final int MAX_PLAYLIST_TRACKS = 50;
     public static final int MAX_ARCHIVE_ITEMS = 3;
     public static final int MAX_ARCHIVE_CANDIDATES = 24;
     private static final String UNSUPPORTED_YOUTUBE =
@@ -190,7 +188,7 @@ public final class Resolver {
         String type = kind == LinkResolver.Kind.SPOTIFY_TRACK ? "track"
                 : kind == LinkResolver.Kind.SPOTIFY_ALBUM ? "album" : "playlist";
         String embed = SpotifyMetadata.embedUrl(type, id);
-        String html = Http.getTextWithHeaders(embed,
+        String html = kind == LinkResolver.Kind.SPOTIFY_PLAYLIST ? "" : Http.getTextWithHeaders(embed,
                 Http.headers("Accept", "text/html,application/xhtml+xml"), 2 * 1024 * 1024);
         String pageUrl = "https://open.spotify.com/" + type + "/" + id;
         Map<String, Object> out = baseResult();
@@ -210,16 +208,27 @@ public final class Resolver {
                     : "Metadados do Spotify carregados. " + Json.asString(matched, "matchReason", "Confirme um candidato manualmente."));
             return out;
         }
-        SpotifyMetadata.Playlist playlist = SpotifyMetadata.parsePlaylist(html, pageUrl);
+        boolean paged = kind == LinkResolver.Kind.SPOTIFY_PLAYLIST;
+        SpotifyMetadata.Playlist playlist = paged ? new SpotifyPlaylistFetcher().fetch(id)
+                : SpotifyMetadata.parsePlaylist(html, pageUrl);
         if (playlist.tracks.isEmpty()) throw new IOException("Nenhuma faixa pública encontrada no Spotify");
         List<TrackMeta> metas = new ArrayList<>();
-        for (int i = 0; i < playlist.tracks.size() && i < MAX_PLAYLIST_TRACKS; i++) {
+        for (int i = 0; i < playlist.tracks.size(); i++) {
             TrackMeta t = playlist.tracks.get(i);
             if (t.album.isEmpty()) t.album = playlist.name;
             t.trackNo = i + 1;
             metas.add(t);
         }
-        List<Map<String, Object>> matched = matchAll(metas);
+        List<Map<String, Object>> matched = new ArrayList<>();
+        if (paged) {
+            for (TrackMeta track : metas) {
+                Map<String, Object> row = baseTrackMap(track);
+                row.put("status", "matching");
+                matched.add(row);
+            }
+        } else {
+            matched = matchAll(metas);
+        }
         List<Object> tracks = new ArrayList<>(matched);
         int ready = 0;
         for (Map<String, Object> m : matched) if ("ready".equals(m.get("status"))) ready++;
@@ -227,14 +236,26 @@ public final class Resolver {
         out.put("source", "Spotify");
         out.put("title", playlist.name);
         out.put("subtitle", (kind == LinkResolver.Kind.SPOTIFY_ALBUM ? "Álbum" : "Playlist") + " · " + metas.size() + " faixas");
-        out.put("coverUrl", metas.isEmpty() ? "" : metas.get(0).coverUrl);
+        out.put("coverUrl", playlist.coverUrl.isEmpty() ? metas.get(0).coverUrl : playlist.coverUrl);
+        out.put("owner", playlist.owner);
+        out.put("totalCount", playlist.totalCount);
+        out.put("totalDurationMs", playlist.totalDurationMs);
+        out.put("truncated", playlist.truncated);
         out.put("pageUrl", pageUrl);
         out.put("tracks", tracks);
         out.put("status", ready > 0 ? "done" : "needs_review");
-        out.put("message", "Metadados carregados: " + ready + " de " + metas.size()
+        out.put("message", paged ? playlist.note : "Metadados carregados: " + ready + " de " + metas.size()
                 + " faixas com correspondência confiável no Internet Archive. Selecione as faixas ou candidatos antes de baixar."
-                + (playlist.tracks.size() > MAX_PLAYLIST_TRACKS ? " Limitado às " + MAX_PLAYLIST_TRACKS + " primeiras faixas." : ""));
+                );
         return out;
+    }
+
+    static List<Map<String, Object>> matchPlaylistBatch(List<?> rows) {
+        List<TrackMeta> tracks = new ArrayList<>();
+        for (Object row : rows.subList(0, Math.min(12, rows.size()))) {
+            tracks.add(TrackMeta.fromMap(Json.asMap(row)));
+        }
+        return matchAll(tracks);
     }
 
     private static List<Map<String, Object>> matchAll(List<TrackMeta> metas) {
@@ -245,7 +266,7 @@ public final class Resolver {
         try {
             List<Future<Map<String, Object>>> futures = new ArrayList<>();
             for (final TrackMeta meta : metas) {
-                futures.add(pool.submit((Callable<Map<String, Object>>) () -> matchToArchive(meta)));
+                futures.add(pool.submit(() -> matchToArchive(meta)));
             }
             for (Future<Map<String, Object>> f : futures) {
                 try {
@@ -275,10 +296,10 @@ public final class Resolver {
                 ArchiveSource.Item item = items.get(i);
                 try {
                     String metaJson = Http.getText(ArchiveSource.metadataUrl(item.identifier), 2 * 1024 * 1024);
+                    if (!ArchiveSource.hasOpenLicense(metaJson)) continue;
                     List<AudioSourceResolver.Candidate> files = ArchiveSource.parseFiles(metaJson, item.identifier);
                     for (AudioSourceResolver.Candidate c : files) {
                         c.coverUrl = target.coverUrl;
-                        if (c.artist.isEmpty()) c.artist = target.artist;
                         candidates.add(c);
                         if (candidates.size() >= MAX_ARCHIVE_CANDIDATES) break;
                     }

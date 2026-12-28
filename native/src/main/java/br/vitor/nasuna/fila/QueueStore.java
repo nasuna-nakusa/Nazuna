@@ -16,8 +16,6 @@ public final class QueueStore {
     private static final String KEY_LIBRARY = "library";
     private static final String KEY_SETTINGS = "settings";
     private static final String KEY_NEXT_ID = "nextId";
-    public static final int MAX_LIBRARY_ITEMS = 1000;
-    public static final int MAX_QUEUE_ITEMS = 2000;
 
     private QueueStore() {}
 
@@ -32,6 +30,10 @@ public final class QueueStore {
             s.putAll(stored);
         } catch (Exception ignored) {}
         s.put("concurrency", clamp(Json.asInt(s.get("concurrency"), 2), 1, 4));
+        s.put("concurrencyMode", ConcurrencyPolicy.mode(s.get("concurrencyMode"), s.get("concurrency").toString()));
+        for (String key : new String[]{"wifiOnly", "batterySaver", "reduceMotion", "quiet", "contrast"}) {
+            s.put(key, Json.asBoolean(s.get(key), false));
+        }
         s.put("dest", clamp(Json.asInt(s.get("dest"), 0), 0, 1));
         s.put("embedTags", Json.asBoolean(s.get("embedTags"), true));
         s.put("paused", Json.asBoolean(s.get("paused"), false));
@@ -42,6 +44,12 @@ public final class QueueStore {
         Map<String, Object> s = settings(c);
         if (patch != null) {
             if (patch.containsKey("concurrency")) s.put("concurrency", clamp(Json.asInt(patch.get("concurrency"), 2), 1, 4));
+            if (patch.containsKey("concurrencyMode")) {
+                s.put("concurrencyMode", ConcurrencyPolicy.mode(patch.get("concurrencyMode"), "auto"));
+            }
+            for (String key : new String[]{"wifiOnly", "batterySaver", "reduceMotion", "quiet", "contrast"}) {
+                if (patch.containsKey(key)) s.put(key, Json.asBoolean(patch.get(key), false));
+            }
             if (patch.containsKey("dest")) s.put("dest", clamp(Json.asInt(patch.get("dest"), 0), 0, 1));
             if (patch.containsKey("embedTags")) s.put("embedTags", Json.asBoolean(patch.get("embedTags"), true));
             if (patch.containsKey("paused")) s.put("paused", Json.asBoolean(patch.get("paused"), false));
@@ -66,10 +74,14 @@ public final class QueueStore {
     }
 
     private static void saveQueue(Context c, List<QueueItem> items, boolean sync) {
+        SharedPreferences.Editor ed = queueEdit(c, items);
+        if (sync) ed.commit(); else ed.apply();
+    }
+
+    private static SharedPreferences.Editor queueEdit(Context c, List<QueueItem> items) {
         List<Object> maps = new ArrayList<>();
         for (QueueItem q : items) maps.add(q.toMap());
-        SharedPreferences.Editor ed = prefs(c).edit().putString(KEY_QUEUE, Json.stringify(maps));
-        if (sync) ed.commit(); else ed.apply();
+        return prefs(c).edit().putString(KEY_QUEUE, Json.stringify(maps));
     }
 
     public static synchronized List<QueueItem> library(Context c) {
@@ -91,7 +103,7 @@ public final class QueueStore {
 
     public static final class AddResult extends LinkedHashMap<String, Object> {}
 
-    public static synchronized AddResult addTracks(Context c, List<?> rawTracks, int dest, String inputUrl) {
+    public static synchronized AddResult addTracks(Context c, List<?> rawTracks, int dest, String inputUrl, String playlist) {
         AddResult result = new AddResult();
         List<QueueItem> items = queue(c);
         List<QueueItem> lib = library(c);
@@ -101,13 +113,12 @@ public final class QueueStore {
             addIdentity(q, knownUrls, knownPages);
         }
         for (QueueItem q : lib) addIdentity(q, knownUrls, knownPages);
-        int added = 0, skipped = 0;
+        int added = 0, skipped = 0, duplicates = 0;
         List<Object> ids = new ArrayList<>();
         long nextId = prefs(c).getLong(KEY_NEXT_ID, 1L);
         long now = System.currentTimeMillis();
         if (rawTracks != null) {
             for (Object o : rawTracks) {
-                if (items.size() >= MAX_QUEUE_ITEMS) { skipped++; continue; }
                 Map<String, Object> t = Json.asMap(o);
                 String url = Json.asString(t, "url", "").trim();
                 String status = Json.asString(t, "status", "ready");
@@ -122,12 +133,14 @@ public final class QueueStore {
                 if (knownUrls.contains(LinkResolver.canonical(url).toLowerCase(java.util.Locale.ROOT))
                         || (!pageKey.isEmpty() && knownPages.contains(pageKey))) {
                     skipped++;
+                    duplicates++;
                     continue;
                 }
                 QueueItem q = new QueueItem();
                 q.id = nextId++;
                 q.url = url;
                 q.inputUrl = inputUrl == null ? pageUrl : inputUrl;
+                q.playlist = playlist;
                 q.title = title;
                 q.artist = artist;
                 q.album = Json.asString(t, "album", "");
@@ -150,9 +163,13 @@ public final class QueueStore {
             }
         }
         if (added > 0) {
-            prefs(c).edit().putLong(KEY_NEXT_ID, nextId).commit();
-            saveQueue(c, items, true);
+            queueEdit(c, items).putLong(KEY_NEXT_ID, nextId)
+                    .putInt("duplicates", duplicateCount(c) + duplicates).commit();
         }
+        if (added == 0 && duplicates > 0) {
+            prefs(c).edit().putInt("duplicates", duplicateCount(c) + duplicates).commit();
+        }
+        result.put("duplicates", duplicates);
         result.put("added", added);
         result.put("skipped", skipped);
         result.put("ids", ids);
@@ -161,6 +178,10 @@ public final class QueueStore {
                 : added + (added == 1 ? " faixa adicionada à fila." : " faixas adicionadas à fila.")
                     + (skipped > 0 ? " " + skipped + " ignorada(s) por duplicidade ou falta de correspondência." : ""));
         return result;
+    }
+
+    static synchronized int duplicateCount(Context context) {
+        return prefs(context).getInt("duplicates", 0);
     }
 
     /** Aceita links diretos de áudio e arquivos /download/ de áudio do Internet Archive. */
@@ -280,7 +301,6 @@ public final class QueueStore {
         if (!exists) {
             QueueItem entry = done;
             lib.add(0, entry);
-            if (lib.size() > MAX_LIBRARY_ITEMS) lib = new ArrayList<>(lib.subList(0, MAX_LIBRARY_ITEMS));
             saveLibrary(c, lib);
         }
         return true;
@@ -376,9 +396,11 @@ public final class QueueStore {
         List<QueueItem> items = queue(c);
         int n = 0;
         for (QueueItem q : items) {
-            if ((id <= 0 || q.id == id) && ("failed".equals(q.status) || "cancelled".equals(q.status))) {
+            if ((id <= 0 && "failed".equals(q.status))
+                    || (id > 0 && q.id == id && ("failed".equals(q.status) || "cancelled".equals(q.status)))) {
                 q.status = "pending";
                 q.error = "";
+                q.attempt = 0;
                 q.updatedAt = System.currentTimeMillis();
                 n++;
             }

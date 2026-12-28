@@ -18,6 +18,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import java.util.List;
@@ -46,8 +47,12 @@ public class MainActivity extends Activity {
                             | android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         }
         webView = new WebView(this);
-        webView.setBackgroundColor(0xFF0B0636);
-        webView.setOnApplyWindowInsetsListener((v, insets) -> {
+        webView.setBackgroundColor(0xFF080910);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF080910);
+        root.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
@@ -57,7 +62,7 @@ public class MainActivity extends Activity {
                     insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets;
         });
-        setContentView(webView);
+        setContentView(root);
 
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
@@ -171,12 +176,18 @@ public class MainActivity extends Activity {
         }
         String act = action == null ? "" : action;
         switch (act) {
+            case "matchPlaylistBatch":
+                return Json.map("ok", true, "tracks", Resolver.matchPlaylistBatch(Json.asList(payload, "tracks")));
             case "add": {
                 int dest = Json.asInt(payload.get("dest"), Json.asInt(QueueStore.settings(this).get("dest"), 0));
                 String inputUrl = Json.asString(payload, "inputUrl", "");
                 List<?> tracks = Json.asList(payload.get("tracks"));
-                QueueStore.AddResult added = QueueStore.addTracks(this, tracks, dest, inputUrl);
+                QueueStore.AddResult added = QueueStore.addTracks(this, tracks, dest, inputUrl,
+                        Json.asString(payload, "playlist", ""));
                 result.putAll(added);
+                if (Json.asInt(added.get("added"), 0) > 0 && Json.asBoolean(payload, "resume", false)) {
+                    QueueStore.saveSettings(this, Json.map("paused", false));
+                }
                 boolean shouldStart = Json.asBoolean(payload.get("start"), true) && !QueueStore.isPaused(this);
                 if (Json.asInt(added.get("added"), 0) > 0 && shouldStart) {
                     if (!startFila(Fila.ACTION_PROCESS)) result.put("message", added.get("message") + " Toque em Iniciar para baixar.");
@@ -202,7 +213,7 @@ public class MainActivity extends Activity {
                 if (Fila.isBusy()) startFila(Fila.ACTION_PAUSE);
                 else QueueStore.saveSettings(this, Json.map("paused", true));
                 result.put("ok", true);
-                result.put("message", "Pausa solicitada; downloads em curso terminam e os pendentes aguardam.");
+                result.put("message", "Fila pausada. Transferências parciais ficam disponíveis para retomar.");
                 return result;
             }
             case "cancel": {
@@ -268,11 +279,17 @@ public class MainActivity extends Activity {
                 result.put("message", removed ? "Registro removido da biblioteca (o arquivo permanece salvo)." : "Registro não encontrado.");
                 return result;
             }
-            case "open": {
+            case "open":
+            case "share": {
                 String uri = Json.asString(payload, "uri", "");
-                String mime = Json.asString(payload, "mime", "audio/*");
-                result.put("ok", openMedia(uri, mime));
-                result.put("message", "Abrindo…");
+                for (QueueItem item : QueueStore.library(this)) {
+                    if (!uri.isEmpty() && uri.equals(item.savedUri)) {
+                        boolean opened = openMedia(uri, item.mimeType, "share".equals(act));
+                        return Json.map("ok", opened, "message", opened ? "" : "Arquivo indisponível.");
+                    }
+                }
+                result.put("ok", false);
+                result.put("message", "Arquivo indisponível.");
                 return result;
             }
             case "notificationSettings": {
@@ -296,17 +313,22 @@ public class MainActivity extends Activity {
         }
     }
 
-    private boolean openMedia(String uriText, String mime) {
+    private boolean openMedia(String uriText, String mime, boolean share) {
         if (uriText == null || !uriText.startsWith("content://")) {
             toast("Arquivo indisponível para abrir.", Toast.LENGTH_SHORT);
             return false;
         }
         try {
-            Intent view = new Intent(Intent.ACTION_VIEW);
-            view.setDataAndType(Uri.parse(uriText), mime == null || mime.isEmpty() ? "audio/*" : mime);
+            Uri uri = Uri.parse(uriText);
+            String type = mime == null || mime.isEmpty() ? "audio/*" : mime;
+            Intent view = new Intent(share ? Intent.ACTION_SEND : Intent.ACTION_VIEW);
+            if (share) {
+                view.setType(type).putExtra(Intent.EXTRA_STREAM, uri);
+                view.setClipData(ClipData.newUri(getContentResolver(), "Faixa NASUNA", uri));
+            } else view.setDataAndType(uri, type);
             view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             runOnUiThread(() -> {
-                try { startActivity(view); }
+                try { startActivity(share ? Intent.createChooser(view, "Compartilhar faixa") : view); }
                 catch (Exception e) { toast("Nenhum aplicativo de áudio disponível.", Toast.LENGTH_LONG); }
             });
             return true;

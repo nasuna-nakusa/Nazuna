@@ -89,7 +89,7 @@ public final class AudioSourceResolver {
         double second = ranked.size() > 1 ? ranked.get(1).confidence : 0;
         result.ambiguous = ranked.size() > 1 && result.best.confidence >= THRESHOLD
                 && (result.best.confidence - second) < AMBIGUITY_GAP;
-        String bestVer = versionOf(result.best.title);
+        String bestVer = result.best.versionTag;
         boolean versionOk = versionOk(tVer, bestVer);
         result.confident = result.best.confidence >= THRESHOLD && !result.ambiguous && versionOk;
         if (result.confident) result.reason = "Correspondência confiável";
@@ -108,7 +108,14 @@ public final class AudioSourceResolver {
         if (s.matches(".*\\b(acoustic|acustico|acustica)\\b.*")) return "acoustic";
         if (s.matches(".*\\b(sped up|speed up|nightcore)\\b.*")) return "spedup";
         if (s.matches(".*\\bslowed\\b.*")) return "slowed";
+        if (s.matches(".*\\b(high pitch|low pitch|pitched up|pitched down|pitch shifted)\\b.*")) return "pitch";
         return "original";
+    }
+
+    private static String candidateVersion(Candidate candidate) {
+        String titleVersion = versionOf(candidate.title);
+        if (!"original".equals(titleVersion)) return titleVersion;
+        return versionOf(FileNames.fromUrl(candidate.url, ""));
     }
 
     private static boolean versionOk(String targetVersion, String candidateVersion) {
@@ -130,7 +137,7 @@ public final class AudioSourceResolver {
             totalWeight += 10.0;
         }
         double value = weighted / totalWeight;
-        String cVer = versionOf(c.title);
+        String cVer = candidateVersion(c);
         boolean versionMatches = versionOk(targetVersion, cVer);
         if (!versionMatches) value -= 0.35;
         else if (!targetVersion.equals("original") && !targetVersion.equals(cVer)) value -= 0.10;
