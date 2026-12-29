@@ -26,3 +26,14 @@ android {
 dependencies {
     testImplementation 'junit:junit:4.13.2'
 }
+
+// JVM-only tests use the JDK HTTP server for their loopback fixtures.
+// Do not restrict the host test compiler to Android's boot classpath.
+tasks.withType(JavaCompile).configureEach {
+    if (name.endsWith('UnitTestJavaWithJavac')) {
+        options.bootstrapClasspath = null
+    }
+}
+tasks.withType(Test).configureEach {
+    jvmArgs '--add-modules=jdk.httpserver'
+}
