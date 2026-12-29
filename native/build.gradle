@@ -27,12 +27,30 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
 }
 
-// JVM-only tests use the JDK HTTP server for their loopback fixtures.
-// Do not restrict the host test compiler to Android's boot classpath.
-tasks.withType(JavaCompile).configureEach {
-    if (name.endsWith('UnitTestJavaWithJavac')) {
-        options.bootstrapClasspath = null
+// AGP compiles unit tests against Android's API surface, which does not
+// contain the host JDK HTTP server. Expose that API only to test compilation.
+// The actual test server runs from the JDK module at runtime.
+def httpModule = file("${System.getProperty('java.home')}/jmods/jdk.httpserver.jmod")
+def httpExtract = layout.buildDirectory.dir('test-support/http-module')
+def extractHttpModule = tasks.register('extractJdkHttpServer', Exec) {
+    inputs.file(httpModule)
+    outputs.dir(httpExtract)
+    doFirst {
+        delete(httpExtract.get().asFile)
+        commandLine "${System.getProperty('java.home')}/bin/jmod", 'extract',
+                '--dir', httpExtract.get().asFile.absolutePath, httpModule.absolutePath
     }
+}
+def httpTestApi = tasks.register('jdkHttpServerTestApi', Jar) {
+    dependsOn extractHttpModule
+    archiveFileName = 'jdk-httpserver-test-api.jar'
+    destinationDirectory = layout.buildDirectory.dir('test-support')
+    from(httpExtract.map { it.dir('classes') }) {
+        include 'com/sun/net/httpserver/**'
+    }
+}
+dependencies {
+    testCompileOnly files(httpTestApi)
 }
 tasks.withType(Test).configureEach {
     jvmArgs '--add-modules=jdk.httpserver'
