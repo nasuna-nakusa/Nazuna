@@ -217,7 +217,7 @@ public final class HttpFileDownloader {
 
     private Result finish(File part, String finalUrl, String contentType, String disposition, String contentMd5, boolean video)
             throws IOException {
-        String ext = AudioIdentifiers.extensionFor(finalUrl, contentType, disposition);
+        String ext = video ? "mp4" : AudioIdentifiers.extensionFor(finalUrl, contentType, disposition);
         if (ext == null) {
             deleteQuietly(part);
             throw new NonRetryableException("Formato de áudio não reconhecido");
