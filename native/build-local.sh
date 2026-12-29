@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Compilação local do NASUNA 4.1 sem Gradle (Termux/JDK + ferramentas Android Build-Tools).
+# Compilação local do NASUNA 4.2 sem Gradle (Termux/JDK + ferramentas Android Build-Tools).
 # Uso: ./native/build-local.sh
 # Opcional: ANDROID_JAR, D8_JAR, APKSIGNER_JAR, JUNIT_JARS, JAVA_HOME, TOOLBIN.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 NATIVE="$ROOT/native"
 BUILD="$NATIVE/build"
-APK_OUT="${APK_OUT:-$ROOT/NASUNA-4.1.apk}"
+APK_OUT="${APK_OUT:-$ROOT/NASUNA-4.2.apk}"
 
 # Ambiente local Termux (opcional; se existir e JAVA_HOME não estiver definido, usa as ferramentas locais).
 if [[ -z "${JAVA_HOME:-}" && -d "$HOME/android-local/build/data/data/com.termux/files/usr/lib/jvm/java-17-openjdk" ]]; then
@@ -70,7 +70,7 @@ sed '0,/<manifest /s//<manifest package="br.vitor.nasuna.fila" /' \
   "$NATIVE/src/main/AndroidManifest.xml" > "$BUILD/apk/AndroidManifest.xml"
 "$AAPT" package -f -S "$NATIVE/src/main/res" -A "$NATIVE/src/main/assets" \
   -M "$BUILD/apk/AndroidManifest.xml" -I "$ANDROID_JAR" \
-  --min-sdk-version 29 --target-sdk-version 35 --version-code 41 --version-name 4.1 \
+  --min-sdk-version 29 --target-sdk-version 35 --version-code 42 --version-name 4.2 \
   -F "$BUILD/apk/unsigned.apk"
 (cd "$BUILD/dex" && "$AAPT" add "$BUILD/apk/unsigned.apk" classes.dex)
 "$ZIPALIGN" -f 4 "$BUILD/apk/unsigned.apk" "$BUILD/apk/aligned.apk"
