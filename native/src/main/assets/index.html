@@ -335,7 +335,7 @@ body[data-view=sobre] #aba-ajustes{color:var(--rosa)}
         <div id="homeRecent"></div>
       </div>
       <details class="plataformas"><summary>Plataformas compatíveis</summary><p>Links diretos de áudio e MP4 · M3U/M3U8 · Internet Archive · Spotify com correspondência autorizada</p>
-      <p class="plataformas">YouTube, YouTube Music, SoundCloud, Bandcamp e Jamendo são reconhecidos, mas não têm extração de stream nesta build.</p></details>
+      <p class="plataformas">YouTube: vídeos individuais autorizados, em MP4 ou MP3. YouTube Music, SoundCloud, Bandcamp e Jamendo: sem download nesta build.</p></details>
     </section>
 
     <section id="tab-fila" role="tabpanel" aria-labelledby="aba-fila" hidden>
@@ -423,7 +423,7 @@ body[data-view=sobre] #aba-ajustes{color:var(--rosa)}
           <button id="homeAbout" class="secundario" type="button">Sobre o NASUNA</button>
           <button id="gerenciarFila" class="secundario" type="button">Gerenciar fila</button>
         </div>
-        <div class="info-bloco"><strong>Provedores e limites desta build</strong>Downloads reais: links diretos HTTPS, M3U/M3U8, arquivos públicos do Internet Archive e Spotify resolvido por metadados públicos + correspondência conservadora em fonte autorizada. YouTube, YouTube Music, SoundCloud, Bandcamp e Jamendo são reconhecidos, mas não são baixados. Nenhuma DRM, CAPTCHA ou login é contornado.</div>
+        <div class="info-bloco"><strong>Provedores e limites desta build</strong>Downloads reais: links diretos HTTPS, M3U/M3U8, arquivos públicos do Internet Archive e Spotify resolvido por metadados públicos + correspondência conservadora em fonte autorizada. YouTube: MP4 ou MP3 para vídeos individuais autorizados. YouTube Music, SoundCloud, Bandcamp e Jamendo não são baixados. Nenhuma DRM, CAPTCHA ou login é contornado.</div>
         <div class="info-bloco"><strong>Privacidade e integridade</strong>A fila e a biblioteca ficam no armazenamento privado do app. Cada download valida HTTPS, redirecionamentos, tipo/assinatura do arquivo, tamanho, Content-MD5 quando presente e calcula SHA-256. Retomada usa Range quando o servidor suporta.</div>
       </div>
     </section>
@@ -612,7 +612,7 @@ function detectLink(raw){
     return {text:"Spotify · tipo não suportado",tone:"alerta",hint:"Use links de faixa, álbum ou playlist. Artistas e outros tipos não são suportados."};
   }
   if(h==="music.youtube.com")return {text:"YouTube Music reconhecido · sem extração nesta build",tone:"alerta",hint:"Esta build não extrai streams do YouTube Music. Use link direto HTTPS, M3U, Internet Archive ou Spotify."};
-  if(h==="youtube.com"||h==="www.youtube.com"||h==="m.youtube.com"||h==="youtu.be")return {text:"YouTube reconhecido · sem extração nesta build",tone:"alerta",hint:"Links de páginas do YouTube não são extraídos. Use um URL direto MP4 autorizado, ou exporte seu próprio vídeo pela plataforma."};
+  if(h==="youtube.com"||h==="www.youtube.com"||h==="m.youtube.com"||h==="youtu.be")return {text:"YouTube · vídeo individual",tone:"rosa",hint:"Escolha MP4 ou MP3 para um vídeo que tenha autorização para baixar."};
   if(h==="soundcloud.com"||h==="www.soundcloud.com"||h==="m.soundcloud.com")return {text:"SoundCloud reconhecido · sem extração nesta build",tone:"alerta",hint:"Esta build não extrai streams do SoundCloud. Use link direto HTTPS, M3U, Internet Archive ou Spotify."};
   if(h==="bandcamp.com"||h.endsWith(".bandcamp.com"))return {text:"Bandcamp reconhecido · sem extração nesta build",tone:"alerta",hint:"Esta build não extrai streams do Bandcamp. Use link direto HTTPS, M3U, Internet Archive ou Spotify."};
   if(h==="jamendo.com"||h==="www.jamendo.com")return {text:"Jamendo reconhecido · sem extração nesta build",tone:"alerta",hint:"Esta build não extrai streams do Jamendo. Use link direto HTTPS, M3U, Internet Archive ou Spotify."};

@@ -485,7 +485,10 @@ public class Fila extends Service {
 
     private void restoreOrDiscard(long id) {
         if (QueueStore.isCancelRequested(this, id)) QueueStore.deletePart(this, id);
-        else QueueStore.markPending(this, id, "Transferência interrompida; retomada disponível");
+        else {
+            QueueItem current=QueueStore.find(this,id);
+            QueueStore.markPending(this, id, current!=null&&!current.requestedFormat.isEmpty() ? "Transferência interrompida; reiniciará ao retomar" : "Transferência interrompida; retomada disponível");
+        }
     }
 
     private void onProgress(long id, long bytes, long total) {

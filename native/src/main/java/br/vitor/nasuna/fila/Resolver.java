@@ -14,8 +14,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Resolve links em metadados e faixas baixáveis. Reconhecer uma plataforma não
- * implica extrair streams dela: apenas links diretos, M3U, Internet Archive e
- * correspondência Spotify -> Internet Archive produzem downloads reais.
+ * implica extrair streams dela. O YouTube autorizado possui um provedor separado;
  */
 public final class Resolver {
     public static final int MAX_ARCHIVE_ITEMS = 3;
@@ -498,7 +497,7 @@ public final class Resolver {
 
     private static String unsupportedMessage(LinkResolver.Kind kind) {
         switch (kind) {
-            case YOUTUBE:
+            case YOUTUBE: return "Use um link HTTPS de um vídeo individual do YouTube (não playlist).";
             case YOUTUBE_MUSIC: return UNSUPPORTED_YOUTUBE;
             case SOUNDCLOUD: return UNSUPPORTED_SOUNDCLOUD;
             case BANDCAMP: return UNSUPPORTED_BANDCAMP;
