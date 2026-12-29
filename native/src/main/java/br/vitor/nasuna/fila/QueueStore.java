@@ -122,15 +122,18 @@ public final class QueueStore {
                 Map<String, Object> t = Json.asMap(o);
                 String url = Json.asString(t, "url", "").trim();
                 String status = Json.asString(t, "status", "ready");
-                if (!"ready".equals(status) || !isDownloadableUrl(url)) {
+                String format = Json.asString(t, "requestedFormat", "");
+                boolean media = AuthorizedVideoLink.allowed(url, format, Json.asBoolean(t.get("authorized"), false));
+                if (!"ready".equals(status) || (!media && (!format.isEmpty() || !isDownloadableUrl(url)))) {
                     skipped++;
                     continue;
                 }
+                if (media) url = AuthorizedVideoLink.canonical(url);
                 String pageUrl = Json.asString(t, "pageUrl", "");
                 String title = Json.asString(t, "title", "");
                 String artist = Json.asString(t, "artist", "");
                 String pageKey = identityPage(pageUrl, title, artist);
-                if (knownUrls.contains(LinkResolver.canonical(url).toLowerCase(java.util.Locale.ROOT))
+                if (knownUrls.contains(media ? AuthorizedVideoLink.identity(url, format) : LinkResolver.canonical(url).toLowerCase(java.util.Locale.ROOT))
                         || (!pageKey.isEmpty() && knownPages.contains(pageKey))) {
                     skipped++;
                     duplicates++;
@@ -139,6 +142,7 @@ public final class QueueStore {
                 QueueItem q = new QueueItem();
                 q.id = nextId++;
                 q.url = url;
+                q.requestedFormat = media ? format : "";
                 q.inputUrl = inputUrl == null ? pageUrl : inputUrl;
                 q.playlist = playlist;
                 q.title = title;
@@ -152,7 +156,7 @@ public final class QueueStore {
                 q.durationMs = Json.asLong(t, "durationMs", 0);
                 q.trackNo = Json.asInt(t, "trackNo", 0);
                 q.status = "pending";
-                q.dest = VideoIdentifiers.isMp4Url(url) ? 1 : clamp(dest, 0, 1);
+                q.dest = (VideoIdentifiers.isMp4Url(url) || "mp4".equals(q.requestedFormat)) ? 1 : clamp(dest, 0, 1);
                 q.fileName = FileNames.sanitize(displayName(q), "audio");
                 q.addedAt = now;
                 q.updatedAt = now;
@@ -198,7 +202,7 @@ public final class QueueStore {
     }
 
     private static void addIdentity(QueueItem q, java.util.Set<String> urls, java.util.Set<String> pages) {
-        if (q.url != null && !q.url.isEmpty()) urls.add(LinkResolver.canonical(q.url).toLowerCase(java.util.Locale.ROOT));
+        if (q.url != null && !q.url.isEmpty()) urls.add(q.requestedFormat.isEmpty() ? LinkResolver.canonical(q.url).toLowerCase(java.util.Locale.ROOT) : AuthorizedVideoLink.identity(q.url, q.requestedFormat));
         String p = identityPage(q.pageUrl, q.title, q.artist);
         if (!p.isEmpty()) pages.add(p);
     }

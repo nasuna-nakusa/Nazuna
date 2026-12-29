@@ -405,7 +405,12 @@ public class Fila extends Service {
                 return;
             }
             HttpFileDownloader downloader = new HttpFileDownloader(false, 3, 1000L, this::openDownloadConnection);
-            HttpFileDownloader.Result result = downloader.download(
+            Thread worker = Thread.currentThread();
+            HttpFileDownloader.Result result = !item.requestedFormat.isEmpty()
+                    ? AuthorizedVideoProvider.download(this, item, part, (bytes, total, attempt) -> onProgress(id, bytes, total),
+                        () -> stopWorkers || waitingForNetwork || waitingForStorage || worker.isInterrupted() || paused
+                            || QueueStore.isCancelRequested(this,id))
+                    : downloader.download(
                     item.url,
                     part,
                     (bytes, total, attempt) -> onProgress(id, bytes, total),

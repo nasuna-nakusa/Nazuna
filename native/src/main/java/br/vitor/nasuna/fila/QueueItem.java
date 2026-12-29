@@ -26,6 +26,7 @@ public final class QueueItem {
     public String savedPath = "";
     public String mimeType = "";
     public String extension = "";
+    public String requestedFormat = "";
     public String sha256 = "";
     public long bytes;
     public long total;
@@ -58,6 +59,7 @@ public final class QueueItem {
         m.put("savedPath", savedPath);
         m.put("mimeType", mimeType);
         m.put("extension", extension);
+        m.put("requestedFormat", requestedFormat);
         m.put("sha256", sha256);
         m.put("bytes", bytes);
         m.put("total", total);
@@ -93,6 +95,7 @@ public final class QueueItem {
         q.savedPath = Json.asString(m, "savedPath", "");
         q.mimeType = Json.asString(m, "mimeType", "");
         q.extension = Json.asString(m, "extension", "");
+        q.requestedFormat = Json.asString(m, "requestedFormat", "");
         q.sha256 = Json.asString(m, "sha256", "");
         q.bytes = Json.asLong(m, "bytes", 0);
         q.total = Json.asLong(m, "total", 0);

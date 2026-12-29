@@ -430,7 +430,7 @@ body[data-view=sobre] #aba-ajustes{color:var(--rosa)}
     <section id="tab-sobre" role="tabpanel" aria-labelledby="aba-ajustes" hidden>
       <div class="hero">
         <span class="sobretitulo">Call of the Night Edition</span>
-        <h2 id="aboutHeading" tabindex="-1">Sobre o NASUNA</h2><p>Versão 4.3 Midnight para Android</p>
+        <h2 id="aboutHeading" tabindex="-1">Sobre o NASUNA</h2><p>Versão 4.4 Midnight para Android</p>
       </div>
       <div class="cartao">
         <h2>Créditos visuais</h2><p class="dica">Capa de Nazuna Nanakusa fornecida pelo usuário. Personagem de Call of the Night (Yofukashi no Uta). Aplicativo independente, sem vínculo oficial com Call of the Night ou Spotify.</p>
@@ -697,7 +697,7 @@ function updatePreviewButton(){
   var btn=$("btnAdicionar");
   if(!btn||!S.preview)return;
   var count=Object.keys(S.selected).filter(function(k){return S.selected[k]&&trackReady(0,Number(k))}).length;
-  btn.disabled=count===0||S.adding;
+  btn.disabled=count===0||S.adding||(S.preview.kind==="youtube_authorized"&&(!$("youtubeRights")||!$("youtubeRights").checked));
   btn.textContent=S.adding?"Adicionando…":(count===0?"Selecione faixas para adicionar":(count===1?"Adicionar 1 faixa à fila":"Adicionar "+count+" faixas à fila"));
   var full=$("btnPlaylist");
   if(full){
@@ -735,6 +735,11 @@ function renderPreview(result){
   /* Lista de faixas */
   var lista=el("div",{cls:"lista-faixas"});
   var isPlaylist=kind==="spotify_playlist";
+  if(kind==="youtube_authorized"){
+    var consent=el("input",{type:"checkbox",id:"youtubeRights"});
+    consent.addEventListener("change",updatePreviewButton);
+    box.appendChild(el("label",{cls:"radio"},[consent,el("span",{text:"Tenho autorização para baixar este conteúdo."})]));
+  }
   var savedPages=new Set((S.snapshot.library||[]).map(function(item){return item.pageUrl}));
   var savedUrls=new Set((S.snapshot.library||[]).map(function(item){return item.url}));
   if(isPlaylist){
@@ -766,10 +771,11 @@ function renderPreview(result){
   function createTrack(tr,ti){
     var initiallyReady=tr.status==="ready"&&!!tr.url;
     var saved=(tr.pageUrl&&tr.pageUrl.indexOf("/track/")!==-1&&savedPages.has(tr.pageUrl))||(tr.url&&savedUrls.has(tr.url));
+    if(tr.requestedFormat)saved=(S.snapshot.library||[]).some(function(item){return item.url===tr.url&&item.requestedFormat===tr.requestedFormat});
     if(saved)tr.alreadySaved=true;
-    if(initiallyReady&&!saved)S.selected[ti]=true;
+    if(initiallyReady&&!saved&&tr.requestedFormat!=="mp3")S.selected[ti]=true;
     var cb=el("input",{type:"checkbox",attrs:{"aria-label":"Selecionar "+(tr.title||"faixa"),"data-track":String(ti)}});
-    cb.checked=!!initiallyReady&&!saved;cb.disabled=!initiallyReady||!!saved;
+    cb.checked=!!S.selected[ti];cb.disabled=!initiallyReady||!!saved;
     cb.addEventListener("change",function(){if(cb.checked)S.selected[ti]=true;else delete S.selected[ti];updatePreviewButton()});
     var checkLabel=el("label",{cls:"faixa-check"},[cb,el("span",{attrs:{"aria-hidden":"true"},text:"✓"})]);
     var titulo=tr.title||"Faixa sem título";
@@ -876,6 +882,7 @@ btnAnalisar.addEventListener("click",function(){
 
 function addSelectedFromPreview(whole){
   if(!S.preview||S.adding)return;
+  if(S.preview.kind==="youtube_authorized"&&(!$("youtubeRights")||!$("youtubeRights").checked)){toast("Confirme a autorização para baixar.",true);return;}
   var tracks=[], indices=S.preview.tracks.map(function(_,index){return index}).filter(function(i){
     return S.selected[i]&&trackReady(0,i);
   });
@@ -901,6 +908,8 @@ function addSelectedFromPreview(whole){
       pageUrl:tr.pageUrl||"",
       url:url,
       provider:chosen?(chosen.source||"Internet Archive"):(tr.provider||""),
+      requestedFormat:tr.requestedFormat||"",
+      authorized:!!(tr.requestedFormat&&$("youtubeRights")&&$("youtubeRights").checked),
       status:"ready"
     });
   });

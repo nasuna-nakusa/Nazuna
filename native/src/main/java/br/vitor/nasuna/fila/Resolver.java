@@ -75,6 +75,7 @@ public final class Resolver {
         }
         String url = text.split("\\r?\\n")[0].trim();
         LinkResolver.Kind kind = LinkResolver.classify(url);
+        if (kind == LinkResolver.Kind.YOUTUBE && AuthorizedVideoLink.canonical(url) != null) return authorizedVideo(url);
         if (kind == LinkResolver.Kind.DIRECT_AUDIO || kind == LinkResolver.Kind.DIRECT_VIDEO) {
             out.put("kind", "direct");
             out.put("status", "done");
@@ -139,6 +140,7 @@ public final class Resolver {
             case SPOTIFY_PLAYLIST: return resolveSpotify(url, kind);
             case INTERNET_ARCHIVE: return resolveArchive(url);
             case YOUTUBE:
+                return resolveSync(url);
             case YOUTUBE_MUSIC:
             case SOUNDCLOUD:
             case BANDCAMP:
@@ -158,6 +160,28 @@ public final class Resolver {
                 return out;
             }
         }
+    }
+
+    private static Map<String, Object> authorizedVideo(String url) {
+        String canonical = AuthorizedVideoLink.canonical(url);
+        String id = canonical.substring(canonical.length()-11);
+        Map<String,Object> out = baseResult();
+        out.put("kind","youtube_authorized");
+        out.put("source","YouTube");
+        out.put("title","Vídeo do YouTube");
+        out.put("pageUrl",canonical);
+        out.put("message","Escolha MP4 ou MP3 para conteúdo que você possui ou tem autorização para baixar.");
+        out.put("status","done");
+        List<Object> tracks=new ArrayList<>();
+        for(String ext:new String[]{"mp4","mp3"}) {
+            TrackMeta meta=TrackMeta.of("YouTube "+id+" ("+ext.toUpperCase(java.util.Locale.ROOT)+")","","YouTube","");
+            Map<String,Object> track=trackMap(meta,canonical,"YouTube autorizado");
+            track.put("pageUrl",canonical);
+            track.put("requestedFormat",ext);
+            tracks.add(track);
+        }
+        out.put("tracks",tracks);
+        return out;
     }
 
     private static Map<String, Object> resolveM3uUrl(String url) throws IOException {

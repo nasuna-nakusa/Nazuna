@@ -7,9 +7,10 @@ android {
         applicationId 'br.vitor.nasuna.fila'
         minSdk 29
         targetSdk 35
-        versionCode 43
-        versionName '4.3'
+        versionCode 44
+        versionName '4.4'
     }
+    packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
@@ -24,6 +25,8 @@ android {
     }
 }
 dependencies {
+    implementation 'io.github.junkfood02.youtubedl-android:library:0.18.1'
+    implementation 'io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1'
     testImplementation 'junit:junit:4.13.2'
 }
 
