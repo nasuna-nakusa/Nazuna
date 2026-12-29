@@ -6,7 +6,7 @@ import java.util.Locale;
 /** Valida e classifica links fornecidos pelo usuário; classificar não é extrair stream. */
 public final class LinkResolver {
     public enum Kind {
-        DIRECT_AUDIO, M3U, SPOTIFY_TRACK, SPOTIFY_ALBUM, SPOTIFY_PLAYLIST,
+        DIRECT_AUDIO, DIRECT_VIDEO, M3U, SPOTIFY_TRACK, SPOTIFY_ALBUM, SPOTIFY_PLAYLIST,
         YOUTUBE_MUSIC, YOUTUBE, SOUNDCLOUD, BANDCAMP, JAMENDO, INTERNET_ARCHIVE, UNSUPPORTED
     }
 
@@ -39,6 +39,7 @@ public final class LinkResolver {
             if (h.equals("archive.org") || h.equals("www.archive.org")) return Kind.INTERNET_ARCHIVE;
             if (p.matches(".*\\.(m3u|m3u8)")) return Kind.M3U;
             if (p.matches(".*\\." + AUDIO_EXT)) return Kind.DIRECT_AUDIO;
+            if (VideoIdentifiers.isMp4Url(value.trim())) return Kind.DIRECT_VIDEO;
             return Kind.UNSUPPORTED;
         } catch (Exception e) {
             return Kind.UNSUPPORTED;

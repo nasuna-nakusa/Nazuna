@@ -1,11 +1,11 @@
-name: NASUNA 4.2 CI
+name: NASUNA 4.3 CI
 
 on:
   workflow_dispatch:
   push:
-    branches: [nasuna-fila-34, nasuna-4.1-call-of-the-night, nasuna-4.2-midnight]
+    branches: [nasuna-fila-34, nasuna-4.1-call-of-the-night, nasuna-4.2-midnight, nasuna-4.3-media]
   pull_request:
-    branches: [nasuna-fila-34, nasuna-4.1-call-of-the-night, nasuna-4.2-midnight]
+    branches: [nasuna-fila-34, nasuna-4.1-call-of-the-night, nasuna-4.2-midnight, nasuna-4.3-media]
 
 permissions:
   contents: read
@@ -54,7 +54,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nasuna-4.2-debug
+          name: nasuna-4.3-debug
           path: |
             native/build/outputs/apk/debug/*.apk
             native/build/reports/tests/testDebugUnitTest/

@@ -371,4 +371,41 @@ public class DownloadCoreTest {
         assertEquals("unsupported", bad.get("kind"));
         assertFalse(Json.asString(bad, "message", "").isEmpty());
     }
+
+    @Test public void directMp4AndAudioCoexistWithoutEnablingPageExtraction() throws Exception {
+        assertEquals("DIRECT_VIDEO", LinkResolver.classify("https://cdn.example.org/clip.mp4?token=1").name());
+        assertEquals(LinkResolver.Kind.DIRECT_AUDIO, LinkResolver.classify("https://cdn.example.org/track.mp3"));
+        assertEquals(LinkResolver.Kind.YOUTUBE, LinkResolver.classify("https://www.youtube.com/watch?v=example"));
+        assertEquals(LinkResolver.Kind.UNSUPPORTED, LinkResolver.classify("https://127.0.0.1/clip.mp4"));
+        Map<String, Object> mixed = Resolver.resolveSync("https://cdn.example.org/track.mp3\nhttps://cdn.example.org/clip.mp4");
+        assertEquals("done", mixed.get("status"));
+        assertEquals(2, ((java.util.List<?>) mixed.get("tracks")).size());
+        assertTrue(QueueStore.isDownloadableUrl("https://cdn.example.org/clip.mp4"));
+        assertFalse(QueueStore.isDownloadableUrl("https://www.youtube.com/watch?v=example"));
+        byte[] video = java.util.Base64.getDecoder().decode("AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMVbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAkB0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAACAAAAAgAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAAAAABAAAAAAG4bWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAQABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABY21pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAASNzdGJsAAAAv3N0c2QAAAAAAAAAAQAAAK9hdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAACAAIABIAAAASAAAAAAAAAABFUxhdmM2MS4xOS4xMDEgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAANWF2Y0MBZAAK/+EAGGdkAAqs2UlsBEAAAAMAQAAAAwCDxIllgAEABmjr48siwP34+AAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAAWgAAAAAAAAAAYc3R0cwAAAAAAAAABAAAAAQAAQAAAAAAcc3RzYwAAAAAAAAABAAAAAQAAAAEAAAABAAAAFHN0c3oAAAAAAAAC0AAAAAEAAAAUc3RjbwAAAAAAAAABAAADRQAAAGF1ZHRhAAAAWW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALGlsc3QAAAAkqXRvbwAAABxkYXRhAAAAAQAAAABMYXZmNjEuNy4xMDMAAAAIZnJlZQAAAthtZGF0AAACrQYF//+p3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NCByMzEwOCAzMWUxOWY5IC0gSC4yNjQvTVBFRy00IEFWQyBjb2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyMyAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gyNjQuaHRtbCAtIG9wdGlvbnM6IGNhYmFjPTEgcmVmPTMgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MzoweDExMyBtZT1oZXggc3VibWU9NyBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0xIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MSA4eDhkY3Q9MSBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0tMiB0aHJlYWRzPTEgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0zIGJfcHlyYW1pZD0yIGJfYWRhcHQ9MSBiX2JpYXM9MCBkaXJlY3Q9MSB3ZWlnaHRiPTEgb3Blbl9nb3A9MCB3ZWlnaHRwPTIga2V5aW50PTI1MCBrZXlpbnRfbWluPTEgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD00MCByYz1jcmYgbWJ0cmVlPTEgY3JmPTIzLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjAwAIAAAAAbZYiEABX//uzPfgU23/sL8KuHWNd8deN7oQ//");
+        byte[] audio = mp3(1024);
+        handler("/clip.mp4", ex -> send(ex, 200, "video/mp4", video, null, null));
+        handler("/track.mp3", ex -> send(ex, 200, "audio/mpeg", audio, null, null));
+        handler("/fake.mp4", ex -> send(ex, 200, "video/mp4", audio, null, null));
+        File v = temp("nasuna-video"), a = temp("nasuna-audio"), bad = temp("nasuna-bad");
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            String base = "http://127.0.0.1:" + port;
+            java.util.concurrent.Future<HttpFileDownloader.Result> vf = pool.submit(() ->
+                    new HttpFileDownloader(true, 0).download(base + "/clip.mp4", v, null, null));
+            java.util.concurrent.Future<HttpFileDownloader.Result> af = pool.submit(() ->
+                    new HttpFileDownloader(true, 0).download(base + "/track.mp3", a, null, null));
+            HttpFileDownloader.Result vr = vf.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            HttpFileDownloader.Result ar = af.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            assertEquals("video/mp4", vr.mimeType);
+            assertEquals("audio/mpeg", ar.mimeType);
+            assertArrayEquals(video, java.nio.file.Files.readAllBytes(v.toPath()));
+            assertArrayEquals(audio, java.nio.file.Files.readAllBytes(a.toPath()));
+            assertEquals(sha256(video), vr.sha256);
+            try {
+                new HttpFileDownloader(true, 0).download(base + "/fake.mp4", bad, null, null);
+                fail("Invalid MP4 was accepted");
+            } catch (IOException expected) { assertFalse(bad.exists()); }
+        } finally { pool.shutdownNow(); v.delete(); a.delete(); bad.delete(); }
+    }
 }

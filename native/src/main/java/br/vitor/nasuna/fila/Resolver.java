@@ -21,7 +21,7 @@ public final class Resolver {
     public static final int MAX_ARCHIVE_ITEMS = 3;
     public static final int MAX_ARCHIVE_CANDIDATES = 24;
     private static final String UNSUPPORTED_YOUTUBE =
-            "O YouTube/YouTube Music é reconhecido, mas esta build não extrai streams dessa plataforma. Use um link direto de áudio (HTTPS), M3U, Internet Archive ou Spotify.";
+            "O YouTube/YouTube Music é reconhecido, mas esta build não extrai streams dessa plataforma. Use um link direto autorizado (HTTPS), M3U, Internet Archive ou Spotify.";
     private static final String UNSUPPORTED_SOUNDCLOUD =
             "O SoundCloud é reconhecido, mas esta build não extrai streams dessa plataforma. Use um link direto de áudio (HTTPS), M3U, Internet Archive ou Spotify.";
     private static final String UNSUPPORTED_BANDCAMP =
@@ -48,7 +48,7 @@ public final class Resolver {
             out.put("status", tracks.isEmpty() ? "error" : "done");
             out.put("source", "Lista M3U");
             out.put("tracks", tracks);
-            out.put("message", tracks.isEmpty() ? "A lista não contém links HTTPS de áudio."
+            out.put("message", tracks.isEmpty() ? "A lista não contém links HTTPS de mídia."
                     : tracks.size() + (tracks.size() == 1 ? " faixa encontrada." : " faixas encontradas."));
             return out;
         }
@@ -59,7 +59,7 @@ public final class Resolver {
                 String l = line.trim();
                 if (l.isEmpty() || l.startsWith("#")) continue;
                 LinkResolver.Kind k = LinkResolver.classify(l);
-                if (k == LinkResolver.Kind.DIRECT_AUDIO) {
+                if (k == LinkResolver.Kind.DIRECT_AUDIO || k == LinkResolver.Kind.DIRECT_VIDEO) {
                     tracks.add(trackMap(directMeta(l), l, "Link direto"));
                 } else ignored++;
             }
@@ -75,14 +75,14 @@ public final class Resolver {
         }
         String url = text.split("\\r?\\n")[0].trim();
         LinkResolver.Kind kind = LinkResolver.classify(url);
-        if (kind == LinkResolver.Kind.DIRECT_AUDIO) {
+        if (kind == LinkResolver.Kind.DIRECT_AUDIO || kind == LinkResolver.Kind.DIRECT_VIDEO) {
             out.put("kind", "direct");
             out.put("status", "done");
             out.put("source", "Link direto");
             TrackMeta meta = directMeta(url);
             setHeader(out, meta);
             out.put("tracks", listOf(trackMap(meta, url, "Link direto")));
-            out.put("message", "Link direto de áudio reconhecido (" + FileNames.extension(url).toUpperCase(java.util.Locale.ROOT) + ").");
+            out.put("message", (kind == LinkResolver.Kind.DIRECT_VIDEO ? "Link direto de vídeo reconhecido (" : "Link direto de áudio reconhecido (") + FileNames.extension(url).toUpperCase(java.util.Locale.ROOT) + ").");
             return out;
         }
         if (M3uParser.looksLikeM3u(text) || kind == LinkResolver.Kind.M3U) {
@@ -131,7 +131,8 @@ public final class Resolver {
     private static Map<String, Object> resolveSingle(String url) throws IOException {
         LinkResolver.Kind kind = LinkResolver.classify(url);
         switch (kind) {
-            case DIRECT_AUDIO: return resolveSync(url);
+            case DIRECT_AUDIO:
+            case DIRECT_VIDEO: return resolveSync(url);
             case M3U: return resolveM3uUrl(url);
             case SPOTIFY_TRACK:
             case SPOTIFY_ALBUM:
@@ -165,7 +166,7 @@ public final class Resolver {
         if (!M3uParser.looksLikeM3u(text)) {
             // Alguns servidores servem uma lista simples de URLs de áudio.
             boolean any = false;
-            for (String line : text.split("\\r?\\n")) if (LinkResolver.classify(line.trim()) == LinkResolver.Kind.DIRECT_AUDIO) { any = true; break; }
+            for (String line : text.split("\\r?\\n")) if (LinkResolver.classify(line.trim()) == LinkResolver.Kind.DIRECT_AUDIO || LinkResolver.classify(line.trim()) == LinkResolver.Kind.DIRECT_VIDEO) { any = true; break; }
             if (!any) throw new IOException("A URL não retornou uma lista M3U válida");
         }
         List<M3uParser.Entry> entries = M3uParser.parse(text, res.finalUrl);
@@ -351,7 +352,7 @@ public final class Resolver {
         URI u;
         try { u = new URI(url); } catch (java.net.URISyntaxException e) { throw new IOException("URL inválida"); }
         String path = u.getPath() == null ? "" : u.getPath();
-        if (path.contains("/download/") && AudioIdentifiers.isAudioExtension(FileNames.extension(path))) {
+        if (path.contains("/download/") && (AudioIdentifiers.isAudioExtension(FileNames.extension(path)) || VideoIdentifiers.isMp4Url(url))) {
             TrackMeta meta = directMeta(url);
             meta.source = "Internet Archive";
             String id = ArchiveSource.detailsIdentifier(url.replace("/download/", "/details/"));
@@ -361,7 +362,7 @@ public final class Resolver {
             out.put("source", "Internet Archive");
             setHeader(out, meta);
             out.put("tracks", listOf(trackMap(meta, url.trim(), "Internet Archive")));
-            out.put("message", "Arquivo de áudio do Internet Archive reconhecido.");
+            out.put("message", VideoIdentifiers.isMp4Url(url) ? "Arquivo de vídeo do Internet Archive reconhecido." : "Arquivo de áudio do Internet Archive reconhecido.");
             return out;
         }
         String identifier = ArchiveSource.detailsIdentifier(url);
@@ -466,6 +467,7 @@ public final class Resolver {
 
     private static TrackMeta entryMeta(M3uParser.Entry e) {
         TrackMeta m = TrackMeta.of(e.title, e.artist, "Lista M3U", "");
+        if (m.title.trim().isEmpty() && VideoIdentifiers.isMp4Url(e.url)) m.title = directMeta(e.url).title;
         m.durationMs = e.durationMs;
         return m;
     }

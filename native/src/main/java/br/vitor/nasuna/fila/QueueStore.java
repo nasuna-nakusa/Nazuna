@@ -152,7 +152,7 @@ public final class QueueStore {
                 q.durationMs = Json.asLong(t, "durationMs", 0);
                 q.trackNo = Json.asInt(t, "trackNo", 0);
                 q.status = "pending";
-                q.dest = clamp(dest, 0, 1);
+                q.dest = VideoIdentifiers.isMp4Url(url) ? 1 : clamp(dest, 0, 1);
                 q.fileName = FileNames.sanitize(displayName(q), "audio");
                 q.addedAt = now;
                 q.updatedAt = now;
@@ -187,11 +187,11 @@ public final class QueueStore {
     /** Aceita links diretos de áudio e arquivos /download/ de áudio do Internet Archive. */
     public static boolean isDownloadableUrl(String url) {
         LinkResolver.Kind kind = LinkResolver.classify(url);
-        if (kind == LinkResolver.Kind.DIRECT_AUDIO) return true;
+        if (kind == LinkResolver.Kind.DIRECT_AUDIO || kind == LinkResolver.Kind.DIRECT_VIDEO) return true;
         if (kind == LinkResolver.Kind.INTERNET_ARCHIVE) {
             try {
                 String path = new java.net.URI(url).getPath();
-                return path != null && path.contains("/download/") && AudioIdentifiers.isAudioExtension(FileNames.extension(path));
+                return path != null && path.contains("/download/") && (AudioIdentifiers.isAudioExtension(FileNames.extension(path)) || VideoIdentifiers.isMp4Url(url));
             } catch (Exception ignored) {}
         }
         return false;

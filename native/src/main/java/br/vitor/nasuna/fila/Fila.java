@@ -417,11 +417,13 @@ public class Fila extends Service {
                     }
             );
             downloaded = true;
+            if ("mp4".equals(result.extension)) validateVideo(part);
             QueueItem current = QueueStore.find(this, id);
             if (current == null || "cancelled".equals(current.status)) {
                 QueueStore.deletePart(this, id);
                 return;
             }
+            if ("mp4".equals(result.extension)) current.dest = 1;
             current.extension = result.extension;
             current.mimeType = result.mimeType;
             current.bytes = result.bytes;
@@ -553,6 +555,20 @@ public class Fila extends Service {
         final String uri;
         final String mimeType;
         Saved(String uri, String mimeType) { this.uri = uri; this.mimeType = mimeType; }
+    }
+
+    private static void validateVideo(File file) throws IOException {
+        android.media.MediaMetadataRetriever metadata = new android.media.MediaMetadataRetriever();
+        try {
+            metadata.setDataSource(file.getAbsolutePath());
+            if (!"yes".equalsIgnoreCase(metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO))) {
+                throw new IOException("O MP4 não contém uma faixa de vídeo válida");
+            }
+        } catch (RuntimeException e) {
+            throw new IOException("MP4 inválido", e);
+        } finally {
+            try { metadata.release(); } catch (Exception ignored) {}
+        }
     }
 
     private Uri collectionFor(int dest) {

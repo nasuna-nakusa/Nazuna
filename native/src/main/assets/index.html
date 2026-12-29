@@ -321,7 +321,7 @@ body[data-view=sobre] #aba-ajustes{color:var(--rosa)}
           <button id="colar" type="button">Colar</button>
         </div>
         <div><span id="plataforma" class="etiqueta" aria-live="polite"></span></div>
-        <p class="dica" id="dicaLink">Links diretos HTTPS de MP3, M4A, AAC, Opus, OGG, FLAC ou WAV, listas M3U/M3U8, itens públicos do Internet Archive e links do Spotify.</p>
+        <p class="dica" id="dicaLink">Links diretos HTTPS de MP3, M4A, AAC, Opus, OGG, FLAC, WAV ou MP4, listas M3U/M3U8, itens públicos do Internet Archive e links do Spotify.</p>
         <button id="analisar" class="grande" type="button">Analisar link &nbsp; →</button>
         <div id="analisando" class="analisando" hidden><span class="roda" aria-hidden="true"></span><span id="analisandoTexto">Consultando metadados públicos…</span></div>
         <p id="statusInicio" role="status" aria-live="polite"></p>
@@ -334,7 +334,7 @@ body[data-view=sobre] #aba-ajustes{color:var(--rosa)}
         <div class="home-heading"><h2>Recentes</h2><button id="homeOpenLibrary" type="button">Ver tudo</button></div>
         <div id="homeRecent"></div>
       </div>
-      <details class="plataformas"><summary>Plataformas compatíveis</summary><p>Links diretos · M3U/M3U8 · Internet Archive · Spotify com correspondência autorizada</p>
+      <details class="plataformas"><summary>Plataformas compatíveis</summary><p>Links diretos de áudio e MP4 · M3U/M3U8 · Internet Archive · Spotify com correspondência autorizada</p>
       <p class="plataformas">YouTube, YouTube Music, SoundCloud, Bandcamp e Jamendo são reconhecidos, mas não têm extração de stream nesta build.</p></details>
     </section>
 
@@ -430,7 +430,7 @@ body[data-view=sobre] #aba-ajustes{color:var(--rosa)}
     <section id="tab-sobre" role="tabpanel" aria-labelledby="aba-ajustes" hidden>
       <div class="hero">
         <span class="sobretitulo">Call of the Night Edition</span>
-        <h2 id="aboutHeading" tabindex="-1">Sobre o NASUNA</h2><p>Versão 4.2 Midnight para Android</p>
+        <h2 id="aboutHeading" tabindex="-1">Sobre o NASUNA</h2><p>Versão 4.3 Midnight para Android</p>
       </div>
       <div class="cartao">
         <h2>Créditos visuais</h2><p class="dica">Capa de Nazuna Nanakusa fornecida pelo usuário. Personagem de Call of the Night (Yofukashi no Uta). Aplicativo independente, sem vínculo oficial com Call of the Night ou Spotify.</p>
@@ -598,7 +598,7 @@ var linkInput=$("link"), btnAnalisar=$("analisar"), btnColar=$("colar");
 var AUDIO_RE=/\.(mp3|m4a|aac|ogg|opus|flac|wav)$/i;
 function detectLink(raw){
   var u=(raw||"").trim();
-  if(!u)return {text:"",tone:"",hint:"Links diretos HTTPS de MP3, M4A, AAC, Opus, OGG, FLAC ou WAV, listas M3U/M3U8, itens públicos do Internet Archive e links do Spotify."};
+  if(!u)return {text:"",tone:"",hint:"Links diretos HTTPS de MP3, M4A, AAC, Opus, OGG, FLAC, WAV ou MP4, listas M3U/M3U8, itens públicos do Internet Archive e links do Spotify."};
   if(u.indexOf("#EXT")===0||u.indexOf("#EXTM3U")>=0)return {text:"Lista M3U/M3U8 colada",tone:"ciano",hint:"A lista será interpretada e cada faixa HTTPS será exibida para seleção antes de entrar na fila."};
   var parsed;try{parsed=new URL(u)}catch(e){return {text:"Link ainda inválido",tone:"erro",hint:"Cole um endereço HTTPS completo."}}
   if(parsed.protocol!=="https:"||parsed.username||parsed.password){
@@ -612,17 +612,19 @@ function detectLink(raw){
     return {text:"Spotify · tipo não suportado",tone:"alerta",hint:"Use links de faixa, álbum ou playlist. Artistas e outros tipos não são suportados."};
   }
   if(h==="music.youtube.com")return {text:"YouTube Music reconhecido · sem extração nesta build",tone:"alerta",hint:"Esta build não extrai streams do YouTube Music. Use link direto HTTPS, M3U, Internet Archive ou Spotify."};
-  if(h==="youtube.com"||h==="www.youtube.com"||h==="m.youtube.com"||h==="youtu.be")return {text:"YouTube reconhecido · sem extração nesta build",tone:"alerta",hint:"Esta build não extrai streams do YouTube. Use link direto HTTPS, M3U, Internet Archive ou Spotify."};
+  if(h==="youtube.com"||h==="www.youtube.com"||h==="m.youtube.com"||h==="youtu.be")return {text:"YouTube reconhecido · sem extração nesta build",tone:"alerta",hint:"Links de páginas do YouTube não são extraídos. Use um URL direto MP4 autorizado, ou exporte seu próprio vídeo pela plataforma."};
   if(h==="soundcloud.com"||h==="www.soundcloud.com"||h==="m.soundcloud.com")return {text:"SoundCloud reconhecido · sem extração nesta build",tone:"alerta",hint:"Esta build não extrai streams do SoundCloud. Use link direto HTTPS, M3U, Internet Archive ou Spotify."};
   if(h==="bandcamp.com"||h.endsWith(".bandcamp.com"))return {text:"Bandcamp reconhecido · sem extração nesta build",tone:"alerta",hint:"Esta build não extrai streams do Bandcamp. Use link direto HTTPS, M3U, Internet Archive ou Spotify."};
   if(h==="jamendo.com"||h==="www.jamendo.com")return {text:"Jamendo reconhecido · sem extração nesta build",tone:"alerta",hint:"Esta build não extrai streams do Jamendo. Use link direto HTTPS, M3U, Internet Archive ou Spotify."};
   if(h==="archive.org"||h==="www.archive.org"){
+    if(p.indexOf("/download/")===0&&/\.mp4$/.test(p))return {text:"Internet Archive · vídeo MP4",tone:"ciano",hint:"Use somente se a fonte autorizar a cópia. O vídeo vai para Download/NASUNA."};
     if(p.indexOf("/download/")===0&&AUDIO_RE.test(p))return {text:"Internet Archive · arquivo de áudio",tone:"ciano",hint:"Arquivo público do Internet Archive pronto para download direto."};
     return {text:"Internet Archive · item público",tone:"ciano",hint:"Os arquivos de áudio do item serão listados para seleção."};
   }
   if(/\.(m3u|m3u8)$/.test(p))return {text:"Lista M3U/M3U8",tone:"ciano",hint:"A lista será carregada e cada faixa HTTPS será exibida para seleção."};
+  if(/\.mp4$/.test(p))return {text:"Vídeo direto · MP4",tone:"ciano",hint:"Vídeo autorizado no formato original, salvo em Download/NASUNA pela fila existente."};
   if(AUDIO_RE.test(p))return {text:"Link direto · "+p.slice(p.lastIndexOf(".")+1).toUpperCase(),tone:"ciano",hint:"O arquivo será baixado no formato original, com retomada e verificação de integridade."};
-  return {text:"Link não reconhecido",tone:"erro",hint:"Use link HTTPS direto de áudio, M3U/M3U8, item do Internet Archive ou link de faixa/álbum/playlist do Spotify."};
+  return {text:"Link não reconhecido",tone:"erro",hint:"Use link HTTPS direto de áudio ou MP4, M3U/M3U8, item do Internet Archive ou link de faixa/álbum/playlist do Spotify."};
 }
 function updateLinkHint(){
   var d=detectLink(linkInput.value);

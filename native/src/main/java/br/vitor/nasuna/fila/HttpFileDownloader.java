@@ -131,6 +131,7 @@ public final class HttpFileDownloader {
 
     private Result attemptDownload(String url, File part, ProgressListener listener, CancelCheck cancel, int attempt)
             throws IOException {
+        boolean video = VideoIdentifiers.isMp4Url(url);
         long existing = part.isFile() ? part.length() : 0;
         Map<String, String> headers = existing > 0 ? Http.headers("Range", "bytes=" + existing + "-") : null;
         HttpURLConnection c = Http.open(url, headers, allowLocalTest, connectionFactory);
@@ -142,7 +143,7 @@ public final class HttpFileDownloader {
                 String cr = c.getHeaderField("Content-Range");
                 long total = parseUnsatisfiedTotal(cr);
                 if (existing > 0 && total > 0 && existing == total) {
-                    return finish(part, c.getURL().toString(), contentType, disposition, c.getHeaderField("Content-MD5"));
+                    return finish(part, c.getURL().toString(), contentType, disposition, c.getHeaderField("Content-MD5"), video);
                 }
                 boolean partialTooLarge = existing > 0 && total > 0 && existing > total;
                 deleteQuietly(part);
@@ -153,12 +154,12 @@ public final class HttpFileDownloader {
                 long retryAfter = retryAfterMillis(c.getHeaderField("Retry-After"));
                 throw new HttpStatusException(code, retryAfter);
             }
-            if (isRejectedContentType(contentType)) {
+            if (isRejectedContentType(contentType) || (video && !VideoIdentifiers.acceptsType(contentType))) {
                 deleteQuietly(part);
-                throw new NonRetryableException("A resposta não é um arquivo de áudio (" + contentType + ")");
+                throw new NonRetryableException("A resposta não é um arquivo de mídia (" + contentType + ")");
             }
             String finalUrl = c.getURL().toString();
-            String ext = AudioIdentifiers.extensionFor(finalUrl, contentType, disposition);
+            String ext = video ? "mp4" : AudioIdentifiers.extensionFor(finalUrl, contentType, disposition);
             if (ext == null) {
                 deleteQuietly(part);
                 throw new NonRetryableException("Formato de áudio não reconhecido");
@@ -208,13 +209,13 @@ public final class HttpFileDownloader {
                 deleteQuietly(part);
                 throw new NonRetryableException("Tamanho recebido maior que o anunciado");
             }
-            return finish(part, finalUrl, contentType, disposition, c.getHeaderField("Content-MD5"));
+            return finish(part, finalUrl, contentType, disposition, c.getHeaderField("Content-MD5"), video);
         } finally {
             c.disconnect();
         }
     }
 
-    private Result finish(File part, String finalUrl, String contentType, String disposition, String contentMd5)
+    private Result finish(File part, String finalUrl, String contentType, String disposition, String contentMd5, boolean video)
             throws IOException {
         String ext = AudioIdentifiers.extensionFor(finalUrl, contentType, disposition);
         if (ext == null) {
@@ -222,14 +223,14 @@ public final class HttpFileDownloader {
             throw new NonRetryableException("Formato de áudio não reconhecido");
         }
         byte[] magic = readHead(part, 16);
-        if (!AudioIdentifiers.isLikelyAudio(ext, magic)) {
+        if (!(video ? VideoIdentifiers.isMp4Header(magic) : AudioIdentifiers.isLikelyAudio(ext, magic))) {
             deleteQuietly(part);
-            throw new NonRetryableException("O arquivo baixado não parece um áudio válido (" + ext + ")");
+            throw new NonRetryableException("O arquivo baixado não parece uma mídia válida (" + ext + ")");
         }
         verifyContentMd5(part, contentMd5);
         Result r = new Result();
         r.extension = ext;
-        r.mimeType = AudioIdentifiers.mimeForExtension(ext);
+        r.mimeType = video ? "video/mp4" : AudioIdentifiers.mimeForExtension(ext);
         r.finalUrl = finalUrl == null ? "" : finalUrl;
         r.bytes = part.length();
         String dispName = AudioIdentifiers.fileNameFromDisposition(disposition);
